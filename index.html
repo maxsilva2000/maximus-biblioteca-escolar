@@ -315,10 +315,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 
 #decor{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
-#decor span{position:absolute;top:-8%;opacity:.28;animation-name:cair;animation-timing-function:linear;
+#decor span{position:absolute;top:-8%;opacity:.28;will-change:transform;animation-name:cair;animation-timing-function:linear;
  animation-iteration-count:infinite}
 @keyframes cair{from{transform:translateY(0) rotate(0)}to{transform:translateY(112vh) rotate(300deg)}}
-header,main,nav,#toast{position:relative;z-index:2}
+#app{position:relative;z-index:1}
 .faixaData{display:flex;align-items:center;gap:10px;background:var(--avisoFundo);border:1px solid var(--avisoBorda);
  color:var(--avisoTexto);border-radius:10px;padding:11px 13px;font-size:13.5px;line-height:1.45;margin-bottom:12px}
 .faixaData .emoji{font-size:22px;line-height:1}
@@ -420,10 +420,25 @@ const reg = n => String(inteiro(n, 1)).padStart(5, "0");
 const soDigitos = s => String(s||"").replace(/\D/g,"");
 
 const CATEGORIAS = ["Romance","Literatura","Literatura brasileira","Literatura estrangeira","Ficção","Fantasia",
-"Aventura","Ação","Suspense","Mistério","Terror","Poesia","Contos","Crônicas","Biografia","Autobiografia",
-"História","Ciências","Educação","Didáticos e Acadêmicos","Leis e Legislação","Religião e Espiritualidade",
+"Aventura","Ação","Suspense","Mistério","Terror","Poesia","Prosa","Contos","Crônicas","Biografia","Autobiografia",
+"História","Ciências","Biologia","Bioma e Natureza","Psicologia","Educação","Didáticos e Acadêmicos",
+"Inglês e Língua Estrangeira","Leis e Legislação","Religião e Espiritualidade",
 "Filosofia","Saúde e Bem-estar","Artes","Esportes","Tecnologia","Revistas","Infantojuvenil","Infantil",
 "HQ/Gibis","Dicionários e Referência","Outros"];
+const CATEGORIAS_BASE = CATEGORIAS.slice();
+/* A lista é refeita no lugar (mesmo array), então tudo que já usa CATEGORIAS
+   passa a enxergar os gêneros criados pela equipe. */
+function sincronizarCategorias(){
+  const base = CATEGORIAS_BASE.filter(c => c !== "Outros");
+  const extras = [];
+  (Array.isArray(S.cfg.categoriasExtras) ? S.cfg.categoriasExtras : []).forEach(e => {
+    const ja = base.concat(extras).some(b => semAcento(b) === semAcento(e));
+    if(e && !ja) extras.push(e);
+  });
+  CATEGORIAS.length = 0;
+  CATEGORIAS.push(...base, ...extras, "Outros");
+}
+
 const NOME_STATUS = {disponivel:"Disponível", emprestado:"Emprestado", atrasado:"Atrasado", reservado:"Reservado"};
 
 /* ---------- marca ---------- */
@@ -499,7 +514,7 @@ async function todos(loja){ const s = await FB.F.getDocs(refCol(loja)); return s
 async function limpar(loja){ const s = await FB.F.getDocs(refCol(loja)); await Promise.all(s.docs.map(d=>FB.F.deleteDoc(d.ref))); }
 
 const S = { obras:[], alunos:[], emprestimos:[], pedidos:[],
-  cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", geminiModelo:"gemini-2.0-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
+  cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", categoriasExtras:[], geminiModelo:"gemini-2.0-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
 let tela = "inicio", ctx = {};
 
 const refCfg = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "config");
@@ -520,25 +535,39 @@ function ouvirPerfil(){
   }));
 }
 
+/* Os dados chegam em várias levas ao abrir. Em vez de redesenhar a tela a cada
+   uma, junta tudo num único desenho, e não mexe na tela enquanto a pessoa está
+   preenchendo um formulário (isso apagava o que ela digitava). */
+let desenhoAgendado = null;
+function pedirDesenho(){
+  clearTimeout(desenhoAgendado);
+  desenhoAgendado = setTimeout(() => {
+    if(document.querySelector("#app [data-campo],#app [data-edit],#app [data-cfg],#app [data-editaluno],#app input:focus,#app textarea:focus,#app select:focus")) return;
+    desenhar();
+  }, 200);
+}
+
 function ouvirDados(){
   pararEscutas();
   ouvirPerfil();
   const on = FB.F.onSnapshot;
-  escutas.push(on(refCol("obras"), s => { S.obras = s.docs.map(d=>d.data()); desenhar(); }));
+  escutas.push(on(refCol("obras"), s => { S.obras = s.docs.map(d=>d.data()); pedirDesenho(); }));
   if(ehAluno()){
     escutas.push(on(FB.F.query(refCol("pedidos"), FB.F.where("alunoUid","==",USUARIO.uid)),
-      s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); desenhar(); }));
-    escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); desenhar(); } }));
+      s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
+    escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); pedirDesenho(); } }));
     return;
   }
-  escutas.push(on(refCol("pedidos"), s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); desenhar(); }));
-  escutas.push(on(refCol("alunos"), s => { S.alunos = s.docs.map(d=>d.data()); desenhar(); }));
-  escutas.push(on(refCol("emprestimos"), s => { S.emprestimos = s.docs.map(d=>d.data()); desenhar(); }));
-  escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); desenhar(); } }));
+  escutas.push(on(refCol("pedidos"), s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
+  escutas.push(on(refCol("alunos"), s => { S.alunos = s.docs.map(d=>d.data()); pedirDesenho(); }));
+  escutas.push(on(refCol("emprestimos"), s => { S.emprestimos = s.docs.map(d=>d.data()); pedirDesenho(); }));
+  escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); pedirDesenho(); } }));
 }
 function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; }
 
 function sanearCfg(){
+  if(!Array.isArray(S.cfg.categoriasExtras)) S.cfg.categoriasExtras = [];
+  sincronizarCategorias();
   S.cfg.proxReg = inteiro(S.cfg.proxReg, 1);
   S.cfg.prazo = inteiro(S.cfg.prazo, 7);
   if(typeof S.cfg.escola !== "string") S.cfg.escola = "Biblioteca escolar";
@@ -735,7 +764,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.09.21";
+const VERSAO = "2026.11.10";
 const TEMAS = [["escuro","Escuro"],["claro","Claro"],["azul","Azul"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -787,11 +816,12 @@ function decorar(){
   if(antigo) antigo.remove();
   const c = campanhaAtiva();
   if(!c || !decoracaoLigada()) return;
+  if(navigator.deviceMemory && navigator.deviceMemory <= 2) return;
   if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const d = document.createElement("div");
   d.id = "decor";
   let html = "";
-  for(let i = 0; i < 9; i++){
+  for(let i = 0; i < 6; i++){
     const esq = Math.round(Math.random() * 94);
     const dur = 13 + Math.random() * 12;
     const atraso = Math.random() * 14;
@@ -1035,6 +1065,11 @@ const MAPA_CAT = [
   [/fantasia|fantasy|magia|bruxo|dragão|dragon|feiti[cç]/i, "Fantasia"],
   [/mist[ée]rio|mystery|detective|detetive|investiga|enigma|crime fiction/i, "Mistério"],
   [/suspense|thriller/i, "Suspense"],
+  [/psicolog|psiquiatr|psicanali|comportamento humano|saude mental|emotional|psychology/i, "Psicologia"],
+  [/biolog|ecolog|evoluc|genetica|botanic|zoolog|anatomy|cell/i, "Biologia"],
+  [/bioma|natureza|fauna|flora|meio ambiente|ecosist|floresta|cerrado|amazonia|nature|wildlife/i, "Bioma e Natureza"],
+  [/ingl[eê]s|english|esl|ielts|toefl|toeic|cambridge\b|oxford\b/i, "Inglês e Língua Estrangeira"],
+  [/\bprosa\b|conto em prosa|narrativa em prosa/i, "Prosa"],
   [/aventura|adventure|pirata|expedi[cç]|viagem ao/i, "Aventura"],
   [/romance de amor|love story|romantic|paix[ãa]o|namoro/i, "Romance"],
   [/literatura brasileira|brazilian literature|machado de assis|clarice|jorge amado|drummond|guimarães rosa|graciliano/i, "Literatura brasileira"],
@@ -1096,6 +1131,62 @@ const comTempo = (p, ms) => Promise.race([
   Promise.resolve(p).catch(() => null),
   new Promise(r => setTimeout(() => r(null), ms))
 ]);
+
+const IDIOMAS = {pt:"Português", por:"Português", en:"Inglês", eng:"Inglês", es:"Espanhol", spa:"Espanhol",
+  fr:"Francês", fre:"Francês", fra:"Francês", de:"Alemão", ger:"Alemão", deu:"Alemão", it:"Italiano", ita:"Italiano",
+  ja:"Japonês", jpn:"Japonês", la:"Latim", lat:"Latim", ru:"Russo", rus:"Russo", zh:"Chinês", chi:"Chinês", zho:"Chinês"};
+const nomeIdioma = c => IDIOMAS[String(c||"").toLowerCase()] || (c ? String(c).toUpperCase() : "");
+
+/* Busca por nome do livro: devolve uma lista de opções, com capa, para escolher
+   a edição certa. É o caminho dos livros antigos, sem código de barras. */
+async function buscarLista(texto){
+  const achados = [], vistos = new Set();
+  const juntar = o => {
+    const k = semAcento(o.titulo).slice(0, 40) + "|" + semAcento(o.autor).slice(0, 20);
+    if(o.titulo && !vistos.has(k)){ vistos.add(k); achados.push(o); }
+  };
+  const [g, ol] = await Promise.all([
+    comTempo(fetch("https://www.googleapis.com/books/v1/volumes?maxResults=10&q=" + encodeURIComponent(texto)), 8000),
+    comTempo(fetch("https://openlibrary.org/search.json?limit=8&q=" + encodeURIComponent(texto)), 8000)
+  ]);
+  if(g && g.ok){
+    try{
+      const j = await g.json();
+      (j.items || []).forEach(it => {
+        const v = it.volumeInfo;
+        if(!v || !v.title) return;
+        juntar({
+          titulo: v.title + (v.subtitle ? ": " + v.subtitle : ""), subtitulo: v.subtitle || "",
+          autor: (v.authors || []).join(", "), editora: v.publisher || "", ano: (v.publishedDate || "").slice(0, 4),
+          isbn: ((v.industryIdentifiers || []).find(i => i.type === "ISBN_13") || {}).identifier || "",
+          paginas: v.pageCount ? String(v.pageCount) : "", sinopse: (v.description || "").slice(0, 600),
+          idioma: nomeIdioma(v.language || ""), assuntos: (v.categories || []).join(" "),
+          categoria: adivinharCategoria((v.categories || []).join(" ") + " " + (v.description || "")),
+          capaUrl: v.imageLinks ? (v.imageLinks.thumbnail || "").replace("http://", "https://") : "",
+          fonte: "Google Books"
+        });
+      });
+    }catch(e){}
+  }
+  if(ol && ol.ok){
+    try{
+      const j = await ol.json();
+      (j.docs || []).forEach(d => {
+        if(!d.title) return;
+        juntar({
+          titulo: d.title, autor: (d.author_name || []).join(", "), editora: (d.publisher || [])[0] || "",
+          ano: d.first_publish_year ? String(d.first_publish_year) : "", isbn: (d.isbn || [])[0] || "",
+          paginas: d.number_of_pages_median ? String(d.number_of_pages_median) : "", sinopse: "",
+          assuntos: (d.subject || []).slice(0, 25).join(" "),
+          categoria: adivinharCategoria((d.subject || []).slice(0, 25).join(" ")),
+          capaUrl: d.cover_i ? "https://covers.openlibrary.org/b/id/" + d.cover_i + "-M.jpg" : "",
+          fonte: "Open Library"
+        });
+      });
+    }catch(e){}
+  }
+  return achados.slice(0, 12);
+}
 
 async function porBrasilAPI(isbn){
   const r = await fetch("https://brasilapi.com.br/api/isbn/v1/" + isbn);
@@ -1322,6 +1413,90 @@ async function mistralChamar(mensagens, modeloForcado){
 
 /* ---------- Roteador: tenta na ordem que tiver chave configurada ---------- */
 const ERRO_SEM_CHAVE = e => e.message === "sem-chave";
+const temIA = () => !!(S.cfg.groqKey || S.cfg.openrouterKey || S.cfg.geminiKey || S.cfg.mistralKey);
+
+/* opções do campo Categoria; a última deixa criar um gênero novo na hora */
+function opcoesCategoria(atual){
+  const lista = CATEGORIAS.slice();
+  if(atual && !lista.includes(atual)) lista.push(atual);
+  return lista.map(c => `<option ${atual === c ? "selected" : ""}>${esc(c)}</option>`).join("")
+    + `<option value="__novo">➕ Novo gênero...</option>`;
+}
+
+async function registrarGenero(bruto){
+  let nome = String(bruto || "").replace(/\s+/g, " ").trim();
+  if(nome.length < 2 || nome.length > 40){ avisar("Escreva um nome de 2 a 40 letras.", "erro"); return ""; }
+  nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+  const existente = CATEGORIAS.find(c => semAcento(c) === semAcento(nome));
+  if(existente){ avisar("Esse gênero já está na lista: " + existente + "."); return existente; }
+  S.cfg.categoriasExtras = [...(S.cfg.categoriasExtras || []), nome];
+  sincronizarCategorias();
+  try{ await salvarCfg(); avisar('Gênero "' + nome + '" adicionado para toda a biblioteca.', "ok"); }
+  catch(e){ avisar("Usei o gênero aqui, mas não consegui guardar para a biblioteca. Confira a conexão e tente de novo.", "erro"); }
+  return nome;
+}
+async function pedirNovoGenero(){
+  const bruto = prompt("Nome do novo gênero:");
+  if(bruto === null) return "";
+  return await registrarGenero(bruto);
+}
+
+/* Escreve uma sinopse curta. Usa qualquer IA configurada (Groq, OpenRouter, Gemini ou Mistral). */
+async function geminiGerarSinopse(titulo, autor, editora, categoria){
+  if(!titulo) throw new Error("Preencha o título antes de gerar a sinopse.");
+  const prompt = 'Escreva uma sinopse de 3 a 4 frases, em português do Brasil, para o livro "' + titulo + '"'
+    + (autor ? ", de " + autor : "") + (editora ? ", editora " + editora : "")
+    + (categoria ? ", gênero " + categoria : "")
+    + ". Estilo de contracapa, sem spoilers. Não invente fatos específicos que você não conheça: "
+    + "se não conhecer o livro, descreva o tema de forma geral a partir do título e do gênero. "
+    + "Responda SOMENTE com o texto da sinopse, sem título e sem aspas.";
+  const t = ((await iaSoTexto(prompt)) || "").trim().replace(/^["“”']+|["“”']+$/g, "");
+  return t;
+}
+
+/* Lê a capa ou a página de direitos autorais (ficha catalográfica) e devolve
+   só os campos pedidos que conseguiu ler. Se faltar sinopse, gera uma. */
+async function geminiLerPagina(base64Img, campos, contexto){
+  contexto = contexto || {};
+  let img = base64Img;
+  try{
+    const blob = await (await fetch("data:image/jpeg;base64," + base64Img)).blob();
+    img = (await reduzir(blob, 1200, 0.82)).split(",")[1];
+  }catch(e){}
+  const querSinopse = campos.includes("sinopse");
+  const prompt = "Esta imagem é a capa ou a página de direitos autorais (ficha catalográfica, CIP) de um livro. "
+    + "Leia o texto e responda SOMENTE com um objeto JSON, sem markdown. "
+    + "Campos possíveis: autor (nome completo), paginas (somente o número), edicao (ex.: 3ª edição), "
+    + (querSinopse ? "sinopse (somente se houver resumo impresso na imagem), " : "")
+    + "categoria (exatamente um destes valores: " + CATEGORIAS.join(", ") + "). "
+    + "Inclua apenas estes campos: " + campos.join(", ") + ". "
+    + "Se não conseguir ler um campo, omita-o. Não invente.";
+  const txt = await iaComImagem(prompt, img);
+  let bruto = {};
+  const m = (txt || "").match(/\{[\s\S]*\}/);
+  if(m){ try{ bruto = JSON.parse(m[0]); }catch(e){} }
+
+  const r = {};
+  campos.forEach(c => {
+    let v = bruto[c];
+    if(v === null || v === undefined) return;
+    v = String(v).trim();
+    if(c === "paginas"){ const n = v.match(/\d+/); v = n ? n[0] : ""; }
+    if(c === "categoria"){
+      v = CATEGORIAS.find(x => semAcento(x) === semAcento(v)) || "";
+      if(v === "Outros") v = "";
+    }
+    if(v) r[c] = v;
+  });
+
+  if(querSinopse && !r.sinopse && contexto.titulo){
+    try{
+      const s = await geminiGerarSinopse(contexto.titulo, r.autor || contexto.autor, "", r.categoria || contexto.categoria);
+      if(s){ r.sinopse = s; r._gerada = true; }
+    }catch(e){}
+  }
+  return r;
+}
 
 async function iaSoTexto(prompt){
   const erros = [];
@@ -1945,6 +2120,7 @@ TELAS.catalogo = () => {
   }).sort((a,b)=>semAcento(a.titulo)<semAcento(b.titulo)?-1:1);
   const usadas = [...new Set(S.obras.map(o=>o.categoria).filter(Boolean))].sort();
   const meusAbertos = S.pedidos.filter(p => p.status === "aguardando");
+  const lim = ctx.lim || 40, visiveis = lista.slice(0, lim);
 
   return `
   ${blocoMarca(S.cfg.escola)}
@@ -1963,12 +2139,12 @@ TELAS.catalogo = () => {
     usadas.map(c=>`<button class="chip ${cat===c?"on":""}" data-acao="cat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
   <div class="cartao">${lista.length===0
     ? `<div class="vazio">Nenhum livro encontrado.</div>`
-    : lista.map(o=>{
+    : visiveis.map(o=>{
         const disp = o.exemplares.filter(x => statusDe(x.registro) === "disponivel").length;
         const pedido = S.pedidos.find(p => p.obraId === o.id && p.status === "aguardando");
         return `<div class="item" style="cursor:default">
           ${o.capa||o.capaUrl
-            ? `<img class="capa capa-g" src="${o.capa||o.capaUrl}" alt="" onerror="this.outerHTML='<span class=\'capa capa-g\'>📕</span>'">`
+            ? `<img class="capa capa-g" loading="lazy" decoding="async" src="${o.capa||o.capaUrl}" alt="" onerror="this.outerHTML='<span class=\'capa capa-g\'>📕</span>'">`
             : `<span class="capa capa-g">📕</span>`}
           <div style="flex:1;min-width:0">
             <h3 class="serif">${esc(o.titulo)}</h3>
@@ -1980,7 +2156,7 @@ TELAS.catalogo = () => {
                 : disp ? `<button class="chip on" data-acao="solicitar" data-id="${o.id}">Pedir emprestado</button>` : ""}
             </div>
           </div></div>`;
-      }).join("")}</div>`;
+      }).join("")}${rodapeLista(lista.length, visiveis.length)}</div>`;
 };
 DEPOIS.catalogo = () => {
   buscaAoVivo("#qCatalogo","q");
@@ -2093,7 +2269,7 @@ TELAS.cadastro = () => {
              <button class="btn mini" data-acao="fotoDaCapa">📸 Fotografar a capa</button>
              <button class="btn mini sec" data-acao="fotoCapa">Escolher imagem</button>
            </div>`}
-      ${(S.cfg.geminiKey||S.cfg.groqKey||S.cfg.openrouterKey) ? `<button class="btn" data-acao="lerPaginaInterna"
+      ${temIA() ? `<button class="btn" data-acao="lerPaginaInterna"
         style="width:100%;margin-top:10px">📷 Ler página interna / CIP</button>
         <div class="rot" style="margin-top:4px">Fotografe a página CIP ou a capa. A IA preenche os campos faltantes.</div>` : ""}
     </div>
@@ -2101,9 +2277,9 @@ TELAS.cadastro = () => {
     <div class="dupla">${campo("Editora","editora")}${campo("Ano","ano")}</div>
     <div class="dupla">${campo("ISBN","isbn")}${campo("Edição","edicao")}</div>
     <div class="campo"><label>Categoria</label><select data-campo="categoria"><option value="">Selecione</option>
-      ${CATEGORIAS.map(c=>`<option ${f.categoria===c?"selected":""}>${c}</option>`).join("")}</select></div>
+      ${opcoesCategoria(f.categoria)}</select></div>
     <div class="dupla">${campo("Idioma","idioma",'placeholder="Português"')}${campo("Páginas","paginas")}</div>
-    ${S.cfg.geminiKey && !f.sinopse ? `<button class="btn mini sec" data-acao="gerarSinopseCadastro"
+    ${temIA() && !f.sinopse ? `<button class="btn mini sec" data-acao="gerarSinopseCadastro"
       style="margin-bottom:6px">✨ Gerar sinopse com IA</button>` : ""}
     <div class="campo"><label>Sinopse</label><textarea data-campo="sinopse">${esc(f.sinopse)}</textarea></div>
   </div>
@@ -2175,6 +2351,7 @@ function listaAcervo(){
 
 TELAS.acervo = () => {
   const lista = listaAcervo(), ordem = ctx.ordem||"registro", cat = ctx.cat||"";
+  const lim = ctx.lim || 40, visiveis = lista.slice(0, lim);
   const usadas = [...new Set(S.obras.map(o=>o.categoria).filter(Boolean))].sort();
   return `
   <input class="busca" id="qAcervo" value="${esc(ctx.q||"")}" placeholder="Pesquisar por título, autor, registro...">
@@ -2188,13 +2365,13 @@ TELAS.acervo = () => {
   <div class="cartao">${lista.length===0 ? `<div class="vazio">${S.obras.length===0
       ? "O acervo está vazio.<br>Cadastre o primeiro livro pelo código de barras ou pela foto da capa.<div style='margin-top:14px'><button class='btn mini' data-acao='aba' data-t='cadastro'>Cadastrar livro</button></div>"
       : "Nenhum livro encontrado com esse filtro."}</div>`
-    : lista.map(o=>{
+    : visiveis.map(o=>{
         const st = o.exemplares.map(x=>statusDe(x.registro));
         const disp = st.filter(s=>s==="disponivel").length;
         const s = disp>0 ? "disponivel" : st.includes("atrasado") ? "atrasado" : "emprestado";
         return `<button class="item" data-acao="abrirObra" data-id="${o.id}">
           ${o.capa||o.capaUrl
-            ? `<img class="capa capa-g" src="${o.capa||o.capaUrl}" alt="" onerror="this.outerHTML='<span class=\'capa capa-g\'>📕</span>'">`
+            ? `<img class="capa capa-g" loading="lazy" decoding="async" src="${o.capa||o.capaUrl}" alt="" onerror="this.outerHTML='<span class=\'capa capa-g\'>📕</span>'">`
             : `<span class="capa capa-g">📕</span>`}
           <span style="flex:1;min-width:0">
             <span class="serif" style="font-size:16px;display:block">${esc(o.titulo)}</span>
@@ -2204,7 +2381,7 @@ TELAS.acervo = () => {
               ? "Registro "+o.exemplares[0].registro : o.exemplares.length+" exemplares · "+disp+" disponíveis"}</span>
           </span>
           <span class="carimbo c-${s}">${NOME_STATUS[s]}</span></button>`;
-      }).join("")}</div>`;
+      }).join("")}${rodapeLista(lista.length, visiveis.length)}</div>`;
 };
 /* Faz um campo de busca entender o leitor de código: ele digita em rajada e,
    assim que para, o aplicativo age sozinho, com ou sem Enter no fim. */
@@ -2236,11 +2413,16 @@ function campoComLeitor(idCampo, aoLer){
   });
 }
 
+const rodapeLista = (total, mostrados) => mostrados >= total ? "" :
+  `<div style="padding:14px 0 4px;text-align:center"><div class="rot" style="margin-bottom:8px">Mostrando ${mostrados} de ${total}</div>
+   <button class="btn mini sec" data-acao="maisLista">Mostrar mais</button></div>`;
+
 function buscaAoVivo(idCampo, chave){
   const i = $(idCampo);
   if(!i) return;
   i.addEventListener("input", () => {
     ctx[chave] = i.value;
+    ctx.lim = 0;
     clearTimeout(ctx.t);
     ctx.t = setTimeout(()=>{ const p=i.selectionStart; desenhar(); const n=$(idCampo); if(n){n.focus(); n.setSelectionRange(p,p);} }, 240);
   });
@@ -2267,7 +2449,7 @@ TELAS.obra = () => {
       <div class="dupla">${c("Editora","editora")}${c("Ano","ano")}</div>
       <div class="dupla">${c("ISBN","isbn")}${c("Edição","edicao")}</div>
       <div class="campo"><label>Categoria</label><select data-edit="categoria">
-        <option value="">Selecione</option>${CATEGORIAS.map(x=>`<option ${o.categoria===x?"selected":""}>${x}</option>`).join("")}
+        <option value="">Selecione</option>${opcoesCategoria(o.categoria)}
         </select></div>
       <div class="dupla">${c("Idioma","idioma")}${c("Páginas","paginas")}</div>
       <div class="dupla">${c("Estante","estante")}${c("Prateleira","prateleira")}</div>
@@ -2295,7 +2477,7 @@ TELAS.obra = () => {
           ${o.isbn ? `<button class="chip" data-acao="capaInternetFicha">🌐</button>` : ""}
           ${(o.capa||o.capaUrl) ? `<button class="chip" data-acao="capaRemoverFicha">✕</button>` : ""}
         </div>
-        ${(S.cfg.geminiKey||S.cfg.groqKey||S.cfg.openrouterKey) ? `<button class="chip" style="margin-top:8px;width:100%;text-align:center"
+        ${temIA() ? `<button class="chip" style="margin-top:8px;width:100%;text-align:center"
           data-acao="lerPaginaFicha">📖 Ler página interna</button>` : ""}
       </div>
       <div style="flex:1;min-width:0"><h2 style="margin-bottom:4px">${esc(o.titulo)}</h2>
@@ -2304,7 +2486,7 @@ TELAS.obra = () => {
     <div style="margin-top:12px">${linhas.map(([k,v])=>`<div class="num"><span class="rot">${k}</span><span class="dir">${esc(v)}</span></div>`).join("")}</div>
     ${o.sinopse
       ? `<p style="font-size:14px;margin-bottom:0">${esc(o.sinopse)}</p>`
-      : S.cfg.geminiKey
+      : temIA()
         ? `<button class="btn mini sec" data-acao="gerarSinopseFicha">✨ Gerar sinopse com IA</button>`
         : ""}
   </div>
@@ -2614,6 +2796,16 @@ TELAS.ajustes = () => ehAluno() ? `
 
   <div class="cartao"><h2>Aparência</h2>
     <p class="rot" style="margin-top:0">Vale só para este aparelho.</p>${chipsTema()}</div>
+
+  <div class="cartao"><h2>Gêneros personalizados</h2>
+    <p class="rot" style="margin-top:0">Gêneros que você criou além da lista padrão. Eles aparecem no campo Categoria de todos os livros.</p>
+    ${(S.cfg.categoriasExtras||[]).length
+      ? `<div class="chips">${S.cfg.categoriasExtras.map(g=>`<button class="chip" data-acao="removerGenero" data-g="${esc(g)}">${esc(g)} ✕</button>`).join("")}</div>`
+      : `<div class="rot">Nenhum ainda.</div>`}
+    <div class="campo" style="margin-top:10px"><label>Novo gênero</label>
+      <input id="novoGenero" maxlength="40" placeholder="Ex.: Mitologia"></div>
+    <button class="btn mini" data-acao="addGenero">Adicionar gênero</button>
+  </div>
 
   <div class="cartao"><h2>Identificação</h2>
     <div class="campo"><label>Nome da biblioteca ou da escola</label><input data-cfg="escola" value="${esc(S.cfg.escola)}"></div>
@@ -3092,7 +3284,7 @@ const ACOES = {
   },
   lerPaginaInterna: () => {
     abrirCaptura(async foto => {
-      avisar("Lendo com o Gemini...");
+      avisar("Lendo a página com a IA...");
       try{
         const base64 = foto.split(",")[1];
         const f = ctx.form;
@@ -3103,12 +3295,12 @@ const ACOES = {
         if(!f.sinopse) faltando.push("sinopse");
         if(!f.categoria||f.categoria==="Outros") faltando.push("categoria");
         if(!faltando.length){ avisar("Todos os campos já estão preenchidos."); return; }
-        const dados = await geminiLerPagina(base64, faltando);
+        const dados = await geminiLerPagina(base64, faltando, {titulo:f.titulo, autor:f.autor, categoria:f.categoria});
         let qtd = 0;
         faltando.forEach(c => { if(dados[c]){ f[c]=dados[c]; qtd++; }});
         desenhar();
         const gerou = dados._gerada;
-        avisar(qtd ? qtd+" campo(s) preenchido(s)"+(gerou?" (sinopse gerada pela IA)":"")+". Confira antes de salvar." : "Não encontrei dados. Verifique a chave Gemini ou tente foto mais nítida.", qtd?"ok":"erro");
+        avisar(qtd ? qtd+" campo(s) preenchido(s)"+(gerou?" (sinopse gerada pela IA)":"")+". Confira antes de salvar." : "Não encontrei dados. Verifique as chaves de IA em Ajustes ou tente uma foto mais nítida.", qtd?"ok":"erro");
       }catch(e){ avisar(e.message, "erro"); }
     }, async () => {});
   },
@@ -3261,8 +3453,23 @@ const ACOES = {
   },
 
   /* acervo e ficha */
-  ordem: el => { ctx.ordem = el.dataset.v; desenhar(); },
-  cat: el => { ctx.cat = el.dataset.v; desenhar(); },
+  ordem: el => { ctx.ordem = el.dataset.v; ctx.lim = 0; desenhar(); },
+  cat: el => { ctx.cat = el.dataset.v; ctx.lim = 0; desenhar(); },
+  maisLista: () => { ctx.lim = (ctx.lim || 40) + 40; desenhar(); },
+  addGenero: async () => {
+    const c = $("#novoGenero");
+    const n = await registrarGenero(c ? c.value : "");
+    if(n) desenhar();
+  },
+  removerGenero: async el => {
+    const g = el.dataset.g;
+    if(!confirm('Remover o gênero "' + g + '" da lista?\n\nOs livros que já usam esse gênero continuam com ele.')) return;
+    S.cfg.categoriasExtras = (S.cfg.categoriasExtras || []).filter(x => x !== g);
+    sincronizarCategorias();
+    try{ await salvarCfg(); avisar("Gênero removido da lista."); }
+    catch(e){ avisar("Não consegui salvar. Tente de novo.", "erro"); }
+    desenhar();
+  },
   abrirObra: el => ir("obra", {id: el.dataset.id}),
   scanBusca: () => abrirScanner(tratarCodigo),
   confirmarVinculo: async el => {
@@ -3350,7 +3557,7 @@ const ACOES = {
   lerPaginaFicha: () => {
     const o = obra(ctx.id); if(!o) return;
     abrirCaptura(async foto => {
-      avisar("Lendo com o Gemini...");
+      avisar("Lendo a página com a IA...");
       try{
         const base64 = foto.split(",")[1];
         const faltando = [];
@@ -3360,7 +3567,7 @@ const ACOES = {
         if(!o.sinopse) faltando.push("sinopse");
         if(!o.categoria||o.categoria==="Outros") faltando.push("categoria");
         if(!faltando.length){ avisar("Todos os campos já estão preenchidos."); return; }
-        const dados = await geminiLerPagina(base64, faltando);
+        const dados = await geminiLerPagina(base64, faltando, {titulo:o.titulo, autor:o.autor, categoria:o.categoria});
         const nova = Object.assign({}, o); let qtd = 0;
         faltando.forEach(c => { if(dados[c]){ nova[c]=dados[c]; qtd++; }});
         await guardar("obras", nova); gravarCatalogo(nova); desenhar();
@@ -3667,7 +3874,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => {
   const t = e.target;
-  if(t.dataset.campo && ctx.form) ctx.form[t.dataset.campo] = t.value;
+  if(t.dataset.campo && ctx.form && t.value !== "__novo") ctx.form[t.dataset.campo] = t.value;
   if(t.dataset.aluno && ctx.novo) ctx.novo[t.dataset.aluno] = t.value;
 });
 
@@ -3821,6 +4028,25 @@ function exportarPlanilha(linhas, nome){
 
 document.addEventListener("change", async e => {
   const t = e.target;
+
+  if(t.tagName === "SELECT" && (t.dataset.campo === "categoria" || t.dataset.edit === "categoria")){
+    if(t.value !== "__novo"){ t.dataset.prev = t.value; }
+    else{
+      const prev = t.dataset.prev !== undefined ? t.dataset.prev
+        : ((([...t.options].find(o => o.defaultSelected)) || {}).value || "");
+      const nome = await pedirNovoGenero();
+      if(nome){
+        let op = [...t.options].find(o => o.value === nome);
+        if(!op){ op = new Option(nome, nome); t.insertBefore(op, t.querySelector('option[value="__novo"]')); }
+        t.value = nome;
+        t.dataset.prev = nome;
+        if(t.dataset.campo === "categoria" && ctx.form) ctx.form.categoria = nome;
+      }else{
+        t.value = prev;
+      }
+      return;
+    }
+  }
 
   if(t.id==="arqCapa" && t.files[0]){
     const f = t.files[0];
