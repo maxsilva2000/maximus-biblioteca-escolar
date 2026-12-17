@@ -598,6 +598,11 @@ button.linhaLivro{cursor:pointer}.linhaLivro:last-child{border-bottom:0}
 .mini{display:flex;gap:11px;align-items:center;padding:4px 0;min-width:0}.mini>span:last-child{min-width:0}.mini b{display:block;font-family:var(--serifa);font-size:16px;line-height:1.2;overflow-wrap:anywhere}.mini small{display:block;font-size:12.5px;color:var(--soft);margin-top:2px}
 .capa-m{width:40px;height:58px;font-size:7px;padding:3px;border:0}
 .lote{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:10px;font-size:16px}.lote button{width:48px;height:48px;border-radius:13px;border:0;background:var(--ouro2);color:var(--btnTxt);font-size:26px;cursor:pointer}.lote button[disabled]{opacity:.35}
+.tile.liga{opacity:.6}.tile.liga.on{opacity:1;border-color:var(--ouro2)}.rapido[disabled]{opacity:.55}
+.sugere{display:flex;gap:13px;padding:13px 0;border-bottom:1px solid var(--linha)}.sugere:last-of-type{border-bottom:0}.sugere>div{min-width:0;flex:1}.sugere strong{display:block;font-family:var(--serifa);font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+.sugere span:not(.capa){display:block;font-size:16px;font-weight:700;color:var(--ouro2);margin-top:4px}.sugere small{font-size:13px;color:var(--soft);overflow-wrap:anywhere}.sugere a{color:var(--ouro2)}
+.buscaG{width:100%;height:64px;border:0;margin-top:10px;background:#fff;border-radius:12px}.notaIA{font-size:13px;color:var(--soft);margin:6px 0 0}
+.convite{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--linha);background:var(--card);color:var(--texto);border-radius:14px;padding:14px;margin-bottom:12px;font-size:13.5px;line-height:1.4;cursor:pointer}.convite b{display:block;font-size:16px}.convite .svg{width:32px;height:32px;flex:0 0 auto;color:var(--ouro2)}
 </style>
 </head>
 <body>
@@ -789,7 +794,7 @@ async function todos(loja){ const s = await FB.F.getDocs(refCol(loja)); return s
 async function limpar(loja){ const s = await FB.F.getDocs(refCol(loja)); await Promise.all(s.docs.map(d=>FB.F.deleteDoc(d.ref))); }
 
 const S = { obras:[], alunos:[], emprestimos:[], pedidos:[],
-  cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", categoriasExtras:[], geminiModelo:"gemini-2.0-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
+  cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", categoriasExtras:[], geminiModelo:"gemini-3.5-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
 const CFG_PADRAO = JSON.stringify(S.cfg);
 let bibNome = "";
 let tela = "inicio", ctx = {};
@@ -1066,7 +1071,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-4";
+const VERSAO = "2026.12.17-5";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1575,7 +1580,7 @@ async function definirCategoria(o){
   const isbn = soDigitos(o.isbn);
   if(isbn.length >= 10){
     try{
-      const r = await fetch("https://www.googleapis.com/books/v1/volumes?maxResults=1&q=isbn:" + isbn);
+      const r = await fetch("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=1&q=isbn:" + isbn);
       const j = await r.json();
       const v = j.items && j.items[0] && j.items[0].volumeInfo;
       if(v) c = adivinharCategoria((v.categories || []).join(" ") + " " + (v.description || ""));
@@ -1629,7 +1634,7 @@ async function buscarLista(texto){
     if(o.titulo && !vistos.has(k)){ vistos.add(k); achados.push(o); }
   };
   const [g, ol] = await Promise.all([
-    comTempo(fetch("https://www.googleapis.com/books/v1/volumes?maxResults=10&q=" + encodeURIComponent(texto)), 8000),
+    comTempo(fetch("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=10&q=" + encodeURIComponent(texto)), 8000),
     comTempo(fetch("https://openlibrary.org/search.json?limit=8&q=" + encodeURIComponent(texto)), 8000)
   ]);
   if(g && g.ok){
@@ -1716,7 +1721,7 @@ async function porMercadoEditorial(isbn){
 }
 
 async function porGoogleBooks(consulta, isbn){
-  const r = await fetch("https://www.googleapis.com/books/v1/volumes?maxResults=1&q=" + consulta);
+  const r = await fetch("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=1&q=" + consulta);
   if(!r.ok) return null;
   const j = await r.json();
   const v = j.items && j.items[0] && j.items[0].volumeInfo;
@@ -1794,8 +1799,11 @@ function acharEdicao(r){
    Mistral    → console.mistral.ai    (...)
    ===================================================== */
 
-const GROQ_TEXTO = ["llama-3.1-8b-instant","llama3-8b-8192","llama-3.1-70b-versatile","llama3-70b-8192","mixtral-8x7b-32768","gemma2-9b-it"];
-const GROQ_VISAO = ["llama-3.2-11b-vision-preview","llama-3.2-90b-vision-preview"];
+const GROQ_TEXTO = ["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3.8-27b"];
+const GROQ_VISAO = ["qwen/qwen3.8-27b"];
+
+/* sem chave própria, o Google Livros recusa quase tudo */
+const gbKey = () => { const k = (S.cfg.livrosKey||"").trim(); return k ? "key=" + encodeURIComponent(k) + "&" : ""; };
 
 /* ---------- Groq: tenta vários modelos até um funcionar ---------- */
 async function groqChamar(mensagens, modeloForcado){
@@ -1808,14 +1816,15 @@ async function groqChamar(mensagens, modeloForcado){
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method:"POST",
         headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
-        body:JSON.stringify({model:modelo, messages:mensagens, max_tokens:1200, temperature:0.3})});
+        body:JSON.stringify(Object.assign({model:modelo, messages:mensagens, max_completion_tokens:4000, temperature:0.3}, /gpt-oss/.test(modelo) ? {reasoning_effort:"low"} : {}))});
       if(r.ok){
         const j = await r.json();
         return j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||"";
       }
       const e = await r.json().catch(()=>({}));
       ultimo = (e.error&&e.error.message)||("status "+r.status);
-      const naoExiste = ultimo.includes("does not exist")||ultimo.includes("not found")||ultimo.includes("model_not_found");
+      if(r.status===429) ultimo = "429 "+ultimo;
+      const naoExiste = r.status===404||r.status===429||/does not exist|not found|model_not_found|decommissioned|deprecated/.test(ultimo);
       if(!naoExiste) throw new Error("Groq ("+modelo+"): "+ultimo);
     }catch(err){
       const naoExiste = err.message.includes("does not exist")||err.message.includes("not found")||err.message.includes("model_not_found");
@@ -1839,7 +1848,7 @@ async function openrouterChamar(mensagens, modeloForcado){
       "HTTP-Referer":"https://maxsilva2000.github.io/maximus-biblioteca-escolar/",
       "X-Title":"Maximus Biblioteca Escolar"
     },
-    body:JSON.stringify({model:modelo, messages:mensagens, max_tokens:1200})});
+    body:JSON.stringify({model:modelo, messages:mensagens, max_tokens:4000})});
   if(!r.ok){
     const e = await r.json().catch(()=>({}));
     throw new Error("OpenRouter: "+((e.error&&e.error.message)||r.status));
@@ -1849,7 +1858,7 @@ async function openrouterChamar(mensagens, modeloForcado){
 }
 
 /* ---------- Gemini: flash apenas (sem Pro, evita cota) ---------- */
-const GEMINI_FLASH = ["gemini-2.0-flash-lite","gemini-2.0-flash","gemini-1.5-flash-latest"];
+const GEMINI_FLASH = ["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash"];
 async function geminiChamar(partes, modeloForcado){
   const key = (S.cfg.geminiKey||"").trim();
   if(!key) throw new Error("sem-chave");
@@ -1858,16 +1867,17 @@ async function geminiChamar(partes, modeloForcado){
   for(const modelo of lista){
     try{
       const r = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/"+modelo+":generateContent?key="+key,
-        {method:"POST",headers:{"Content-Type":"application/json"},
+        "https://generativelanguage.googleapis.com/v1beta/models/"+modelo+":generateContent",
+        {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
          body:JSON.stringify({contents:[{parts:partes}]})});
       if(r.ok){
         const j = await r.json();
-        return (((j.candidates||[])[0]||{}).content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0]&&j.candidates[0].content.parts[0].text)||"";
+        return ((((j.candidates||[])[0]||{}).content||{}).parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("");
       }
       const e = await r.json().catch(()=>({}));
       ultimo = (e.error&&e.error.message)||("status "+r.status);
-      const naoExiste = ultimo.includes("not found")||ultimo.includes("not exist");
+      if(r.status===429) ultimo = "429 "+ultimo;
+      const naoExiste = r.status===404||r.status===429||ultimo.includes("not found")||ultimo.includes("not exist");
       if(!naoExiste) throw new Error("Gemini ("+modelo+"): "+ultimo);
     }catch(err){
       const naoExiste = err.message.includes("not found")||err.message.includes("not exist");
@@ -1885,7 +1895,7 @@ async function mistralChamar(mensagens, modeloForcado){
   const r = await fetch("https://api.mistral.ai/v1/chat/completions", {
     method:"POST",
     headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
-    body:JSON.stringify({model:modeloForcado||"mistral-small-latest", messages:mensagens, max_tokens:1200})});
+    body:JSON.stringify({model:modeloForcado||"mistral-small-latest", messages:mensagens, max_tokens:4000})});
   if(!r.ok){
     const e = await r.json().catch(()=>({}));
     throw new Error("Mistral: "+((e.error&&e.error.message)||r.status));
@@ -1933,7 +1943,7 @@ async function geminiGerarSinopse(titulo, autor, editora, categoria){
     + ". Estilo de contracapa, sem spoilers. Não invente fatos específicos que você não conheça: "
     + "se não conhecer o livro, descreva o tema de forma geral a partir do título e do gênero. "
     + "Responda SOMENTE com o texto da sinopse, sem título e sem aspas.";
-  const t = ((await iaSoTexto(prompt)) || "").trim().replace(/^["“”']+|["“”']+$/g, "");
+  const t = ((await iaSoTexto(prompt)) || "").replace(/<think>[\s\S]*?<\/think>/g,"").trim().replace(/^["“”']+|["“”']+$/g, "");
   return t;
 }
 
@@ -2000,7 +2010,7 @@ async function iaComImagem(prompt, base64Img){
     }
   }
   if(S.cfg.openrouterKey){
-    try{ return await openrouterChamar([{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64Img}}]}], "qwen/qwen2.5-vl-3b-instruct:free"); }
+    try{ return await openrouterChamar([{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64Img}}]}]); }
     catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
   }
   if(S.cfg.geminiKey){
@@ -2008,7 +2018,7 @@ async function iaComImagem(prompt, base64Img){
     catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
   }
   if(S.cfg.mistralKey){
-    try{ return await mistralChamar([{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64Img}}]}], "pixtral-12b-2409"); }
+    try{ return await mistralChamar([{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64Img}}]}], "mistral-small-latest"); }
     catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
   }
   if(!erros.length) throw new Error("Configure uma chave de IA com suporte a imagem em Ajustes.");
@@ -2019,7 +2029,7 @@ async function sinopseNoGoogle(isbn, titulo){
   for(const q of ["isbn:" + isbn, encodeURIComponent(titulo || "")]){
     if(!q) continue;
     try{
-      const r = await fetch("https://www.googleapis.com/books/v1/volumes?maxResults=1&q=" + q);
+      const r = await fetch("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=1&q=" + q);
       const j = await r.json();
       const v = j.items && j.items[0] && j.items[0].volumeInfo;
       if(v && v.description) return v.description.slice(0, 600);
@@ -2030,7 +2040,7 @@ async function sinopseNoGoogle(isbn, titulo){
 
 async function capaNoGoogle(isbn){
   try{
-    const r = await fetch("https://www.googleapis.com/books/v1/volumes?maxResults=1&q=isbn:" + isbn);
+    const r = await fetch("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=1&q=isbn:" + isbn);
     const j = await r.json();
     const v = j.items && j.items[0] && j.items[0].volumeInfo;
     const u = v && v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail);
@@ -2308,12 +2318,12 @@ const curto = s => { s = String(s||""); return s.length > 34 ? s.slice(0, 32).tr
 const TITULOS = {inicio:()=>curto(S.cfg.escola)||"Máximus", cadastro:()=>"Cadastrar livro", acervo:()=>"Acervo",
   obra:()=>"Ficha do livro", emprestimos:()=>"Empréstimos", novoEmprestimo:()=>"Novo empréstimo", alunos:()=>"Alunos",
   aluno:()=>"Ficha do aluno", relatorios:()=>"Relatórios", ajustes:()=>"Ajustes", etiqueta:()=>"Etiquetas",
-  usuarios:()=>"Usuários", producao:()=>"Livros por pessoa", numeracao:()=>"Organizar numeração", escolas:()=>"Escolas", abrindo:()=>"Máximus", entrar:()=>"Máximus",
+  usuarios:()=>"Usuários", producao:()=>"Livros por pessoa", numeracao:()=>"Organizar numeração", completar:()=>"Completar fichas", escolas:()=>"Escolas", abrindo:()=>"Máximus", entrar:()=>"Máximus",
   manutencao:()=>"Máximus",
   vincular:()=>"Vincular código",
   catalogo:()=>curto(S.cfg.escola)||"Catálogo", meuspedidos:()=>"Meus pedidos", pedidos:()=>"Pedidos dos alunos", pendente:()=>"Máximus", semconfig:()=>"Configuração"};
 const VOLTA = {obra:"acervo", aluno:"alunos", cadastro:"inicio", ajustes:"inicio", novoEmprestimo:"emprestimos",
-  etiqueta:"acervo", usuarios:"ajustes", producao:"inicio", numeracao:"inicio", escolas:"ajustes", pedidos:"emprestimos", vincular:"emprestimos"};
+  etiqueta:"acervo", usuarios:"ajustes", producao:"inicio", numeracao:"inicio", completar:"inicio", escolas:"ajustes", pedidos:"emprestimos", vincular:"emprestimos"};
 const ABAS_EQUIPE = [["inicio","inicio","Início"],["acervo","acervo","Acervo"],["cadastro","cadastro","Cadastrar"],
   ["emprestimos","emprestimos","Empréstimos"],["alunos","alunos","Alunos"],["relatorios","relatorios","Relatórios"]];
 const ABAS_ALUNO = [["catalogo","acervo","Catálogo"],["meuspedidos","emprestimos","Meus pedidos"],["ajustes","ajustes","Conta"]];
@@ -2677,6 +2687,8 @@ TELAS.inicio = () => {
       : `<button class="tile" data-acao="aba" data-t="pedidos">${ico("pedido")}<span>Pedidos dos alunos</span></button>`}
   </div>
 
+  ${ehAdmin() && S.obras.some(o=>semAutor(o)||semSinopse(o)) ? `<button class="convite" data-acao="aba" data-t="completar">${ico("brilho")}<span><b>${JOB.rodando?"Completando fichas, "+milhar(JOB.feitos)+" de "+milhar(JOB.total):"Completar fichas"}</b>${
+    milhar(S.obras.filter(semAutor).length)} livros sem autor e ${milhar(S.obras.filter(semSinopse).length)} sem sinopse</span></button>` : ""}
   ${cats.length?`<div class="cartao"><h2>Na estante</h2>
     <div class="estante">${cats.map(([c,n],i)=>`<button class="lombada" data-acao="abrirCategoria" data-v="${esc(c)}"
       style="--i:${i};height:${Math.round(84+106*Math.sqrt(n/cats[0][1]))}px;background:${PANOS[i%PANOS.length]}"
@@ -3107,7 +3119,7 @@ TELAS.obra = () => {
       <div class="linhab"><button class="btn mini" data-acao="salvarEdicao">Salvar alterações</button>
         <button class="btn mini sec" data-acao="cancelarEdicao">Cancelar</button></div></div>`;
   }
-  const linhas = [["Categoria",o.categoria],["Editora",o.editora],["Ano",o.ano],["Edição",o.edicao],["ISBN",o.isbn],
+  const linhas = [["Categoria",o.categoria],["Autor encontrado em",o.fonteAutor],["Editora",o.editora],["Ano",o.ano],["Edição",o.edicao],["ISBN",o.isbn],
     ["Idioma",o.idioma],["Páginas",o.paginas],["Códigos vinculados", (o.codigos||[]).join(", ")],
     ["Cadastrado em", brDate(String(o.criadoEm||"").slice(0,10))],
     ["Cadastrado por", ehDev() && o.criadoPor ? pessoa(o.criadoPor).nome : ""],
@@ -3132,11 +3144,10 @@ TELAS.obra = () => {
         <div class="rot">${esc(o.autor||"Autor não informado")}</div></div>
     </div>
     <div style="margin-top:12px">${linhas.map(([k,v])=>`<div class="num"><span class="rot">${k}</span><span class="dir">${esc(v)}</span></div>`).join("")}</div>
-    ${o.sinopse
-      ? `<p style="font-size:14px;margin-bottom:0">${esc(o.sinopse)}</p>`
-      : temIA()
-        ? `<button class="btn mini sec" data-acao="gerarSinopseFicha">${ico("brilho")} Gerar sinopse com IA</button>`
-        : ""}
+    ${o.sinopse ? `<p style="font-size:14px;margin-bottom:0">${esc(o.sinopse)}</p>${o.sinopseIA?`<p class="notaIA">${o.sinopseIA==="geral"?"Texto geral escrito por IA a partir do título. Confira antes de usar.":"Sinopse escrita por IA."}</p>`:""}` : ""}
+    ${temSugestao(o) && daEquipe() ? `<div class="aviso" style="margin:12px 0 0">Autor provável: <b>${esc(o.sugestao.autor)}</b> (${esc(o.sugestao.fonte)})
+      <div class="linhab" style="margin:8px 0 0"><button class="chip on" data-acao="aceitarAutor" data-id="${o.id}">Aceitar</button><button class="chip" data-acao="recusarAutor" data-id="${o.id}">Não é</button></div></div>` : ""}
+    ${daEquipe() && (semAutor(o) || semSinopse(o)) ? `<button class="btn mini sec" style="margin-top:12px" data-acao="completarUma">${ico("brilho")} Buscar ${semAutor(o)?"autor"+(semSinopse(o)?" e sinopse":""):"sinopse"}</button>` : ""}
   </div>
   <div class="cartao"><div class="numFicha"><div><small>${numerosDe(o).length>1?"Registros":"Registro"}</small><b>${numerosDe(o).slice(0,3).join(", ")}${numerosDe(o).length>3?"...":""}</b></div>
       <div><small>${o.exemplares.length===1?"Exemplar":"Exemplares"}</small><b>${o.exemplares.length}</b></div>
@@ -3345,6 +3356,261 @@ TELAS.aluno = () => {
 
 const linhasProducao = per => producao(per).map(p=>({Nome:p.nome, Email:p.email, Funcao:p.papel,
   Titulos:p.titulos, Exemplares:p.exemplares, PorPlanilha:p.planilha, UltimoCadastro:brDate(p.ultimo)}));
+/* ================================================================
+   Completar fichas: autor e sinopse
+   Ordem de confiança: catálogos > texto impresso na capa > IA com pesquisa > IA.
+   Nunca troca o que já está preenchido. Autor vindo só de IA vira sugestão.
+   ================================================================ */
+const semAutor = o => !String(o.autor||"").trim() || /^(autor )?(nao informado|desconhecido|sem autor|n\/?i|-+)$/.test(semAcento(o.autor).trim());
+const semSinopse = o => !String(o.sinopse||"").trim();
+const temSugestao = o => !!(o.sugestao && o.sugestao.autor) && semAutor(o);
+const JOB = {rodando:false, parar:false, feitos:0, total:0, autores:0, sinopses:0, sugestoes:0, etapa:"", ultimos:[], avisos:new Set(), fora:new Set()};
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const pegaJson = async (url, ms) => { const r = await comTempo(fetch(url), ms||9000); if(!r || !r.ok){ if(r && r.status === 429) throw new Error("429"); return null; } return comTempo(r.json(), 6000); };
+const nomeLimpo = a => String(a||"").replace(/\s+/g," ").replace(/\s*\((org|orgs|ed|ilust|trad|autor|author)[^)]*\)\.?/gi,"").replace(/,?\s*\d{4}\s*-\s*(\d{4})?\.?/g,"").replace(/^[\s,;.]+|[\s,;]+$/g,"").slice(0,160);
+/* "Assis, Machado de" vira "Machado de Assis" */
+const nomeDireito = a => { a = nomeLimpo(a); const m = a.match(/^([^,]+),\s*([^,]+)$/); return m && m[1].split(" ").length <= 3 && !/ e | and /.test(a) ? m[2] + " " + m[1] : a; };
+const tituloBate = (achado, o) => { const a = chaveTitulo(achado), b = chaveTitulo(o.titulo), c = chaveTitulo(String(achado).split(/[:(]/)[0]), d = chaveTitulo(String(o.titulo).split(/[:(]/)[0]);
+  return !!b && (a === b || c === b || a === d || (c === d && d.split(" ").length > 1)); };
+
+async function naOpenLibrary(o){
+  const j = await pegaJson("https://openlibrary.org/search.json?limit=8&fields=title,author_name,subject&title=" + encodeURIComponent(String(o.titulo).split(/[:(]/)[0]));
+  return ((j && j.docs) || []).filter(d => d.author_name && tituloBate(d.title, o)).map(d => ({autor:d.author_name.slice(0,3).join(", "), fonte:"Open Library", assuntos:(d.subject||[]).slice(0,20).join(" ")}));
+}
+async function noArquivo(o){
+  const t = palavras(String(o.titulo).split(/[:(]/)[0]); if(t.length < 4) return [];
+  const j = await pegaJson('https://archive.org/advancedsearch.php?rows=10&output=json&fl[]=title&fl[]=creator&q=' + encodeURIComponent('title:("' + t + '") AND mediatype:texts'));
+  return (((j && j.response) || {}).docs || []).filter(d => d.creator && tituloBate([].concat(d.title)[0], o)).map(d => ({autor:[].concat(d.creator).slice(0,3).map(nomeDireito).join(", "), fonte:"Internet Archive"}));
+}
+async function noGoogleLivros(o){
+  if(JOB.fora.has("google")) return [];
+  let j;
+  try{ j = await pegaJson("https://www.googleapis.com/books/v1/volumes?" + gbKey() + "maxResults=8&q=" + encodeURIComponent(o.titulo)); }
+  catch(e){ JOB.fora.add("google"); return []; }
+  return ((j && j.items) || []).map(i => i.volumeInfo || {}).filter(v => v.authors && v.title && (tituloBate(v.title, o) || tituloBate(v.title + (v.subtitle ? ": " + v.subtitle : ""), o)))
+    .map(v => ({autor:v.authors.slice(0,3).join(", "), fonte:"Google Livros", texto:v.description||"", assuntos:(v.categories||[]).join(" ")}));
+}
+async function noWikidata(o){
+  const W = "https://www.wikidata.org/w/api.php?origin=*&format=json&", t = String(o.titulo).split(/[:(]/)[0].trim();
+  const b = await pegaJson(W + "action=wbsearchentities&type=item&limit=8&language=pt&uselang=pt&search=" + encodeURIComponent(t));
+  const ids = ((b && b.search) || []).map(x => x.id); if(!ids.length) return [];
+  const e = await pegaJson(W + "action=wbgetentities&props=labels|aliases|claims|sitelinks&languages=pt|pt-br|en|es&ids=" + ids.join("|"));
+  const boas = Object.values((e && e.entities) || {}).filter(x => x.claims && x.claims.P50 && [...Object.values(x.labels||{}), ...Object.values(x.aliases||{}).flat()].some(l => tituloBate(l.value, o))).slice(0,4);
+  if(!boas.length) return [];
+  const pess = x => x.claims.P50.map(c => (((c.mainsnak||{}).datavalue||{}).value||{}).id).filter(Boolean).slice(0,3);
+  const n = await pegaJson(W + "action=wbgetentities&props=labels&languages=pt|pt-br|en|es|mul&ids=" + [...new Set(boas.flatMap(pess))].slice(0,40).join("|"));
+  const nome = id => { const l = (((n && n.entities) || {})[id] || {}).labels || {}; return (l.pt || l["pt-br"] || l.mul || l.en || l.es || {}).value; };
+  return Promise.all(boas.map(async x => {
+    let texto = ""; const s = (x.sitelinks||{}).ptwiki;
+    if(s && boas.length < 3){ const r = await pegaJson("https://pt.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(s.title.replace(/ /g,"_"))).catch(()=>null); texto = (r && r.extract) || ""; }
+    return {autor:pess(x).map(nome).filter(Boolean).join(", "), fonte:"Wikidata", texto};
+  })).then(l => l.filter(x => x.autor));
+}
+
+/* junta o que os catálogos disseram e decide se dá para confiar */
+async function nosCatalogos(o){
+  const r = {autor:"", fonte:"", certo:false, texto:"", extra:{}};
+  if(soDigitos(o.isbn).length >= 10){
+    const d = await comTempo(buscarBiblio({isbn:o.isbn}), 15000);
+    if(d){
+      if(d.autor){ r.autor = nomeDireito(d.autor); r.fonte = d.fonte || "busca por ISBN"; r.certo = true; }
+      r.texto = d.sinopse || "";
+      ["editora","ano","edicao","paginas","idioma"].forEach(k => { if(d[k] && !o[k]) r.extra[k] = String(d[k]).slice(0,120); });
+      if(d.categoria && d.categoria !== "Outros") r.categoria = d.categoria;
+      if(r.autor && r.texto) return r;
+    }
+  }
+  const achados = (await Promise.all([naOpenLibrary, noWikidata, noGoogleLivros, noArquivo].map(f => comTempo(f(o), 14000)))).flatMap(x => x || []).filter(a => palavras(a.autor).length > 3);
+  const grupos = [];
+  achados.forEach(a => { const g = grupos.find(g => mesmoAutor(g[0].autor, a.autor)); if(g) g.push(a); else grupos.push([a]); });
+  const fontes = g => new Set(g.map(a=>a.fonte)).size;
+  grupos.sort((a,b) => fontes(b)-fontes(a) || b.length-a.length);
+  const conhecido = semAutor(o) ? r.autor : o.autor;
+  const g = conhecido ? grupos.find(g => mesmoAutor(g[0].autor, conhecido)) : grupos[0];
+  if(g){
+    if(!r.texto) r.texto = (g.map(a=>a.texto||"").sort((a,b)=>b.length-a.length)[0]) || "";
+    const c = adivinharCategoria(g.map(a=>a.assuntos||"").join(" ")); if(c && !r.categoria) r.categoria = c;
+    if(!conhecido){
+      const pal = chaveTitulo(o.titulo).split(" ").length;
+      r.autor = nomeDireito(g.map(a=>a.autor).sort((a,b)=>a.length-b.length)[0]); r.fonte = [...new Set(g.map(a=>a.fonte))].join(" e ");
+      /* título curto, como "Helena", existe com vários autores: só vale sozinho se duas fontes concordarem */
+      r.certo = grupos.length === 1 ? (pal >= 3 || fontes(g) >= 2) : fontes(g) >= 2 && fontes(g) > fontes(grupos[1]);
+    }
+  }
+  return r;
+}
+
+/* ---------- IA em lote ---------- */
+async function iaLote(prompt, imgs){
+  const url = b => ({type:"image_url", image_url:{url:"data:image/jpeg;base64," + b}});
+  const msg = [{role:"user", content: imgs.length ? [{type:"text", text:prompt}, ...imgs.map(url)] : prompt}];
+  const op = [
+    ["gemini", S.cfg.geminiKey, () => geminiChamar([{text:prompt}, ...imgs.map(b => ({inline_data:{mime_type:"image/jpeg", data:b}}))]), 4300],
+    ["groq", S.cfg.groqKey && imgs.length <= 3, () => groqChamar(msg, imgs.length ? GROQ_VISAO[0] : undefined), 6500],
+    ["openrouter", S.cfg.openrouterKey, () => openrouterChamar(msg), 3500],
+    ["mistral", S.cfg.mistralKey, () => mistralChamar(msg), 2500]];
+  for(const [nome, chave, f, pausa] of op){
+    const k = nome + (imgs.length ? "-img" : "");
+    if(!chave || JOB.fora.has(k)) continue;
+    for(let t = 0; t < 2; t++){
+      try{
+        const r = await f(); await espera(pausa);
+        const m = String(r||"").replace(/<think>[\s\S]*?<\/think>/g,"").match(/\[[\s\S]*\]/);
+        return m ? JSON.parse(m[0]) : [];
+      }catch(e){
+        if(e instanceof SyntaxError) break;
+        const limite = /429|quota|rate.?limit|exhaust/i.test(e.message);
+        if(limite && t === 0){ JOB.etapa = "Esperando o limite por minuto da IA"; mostrarJob(); await espera(JOB.pausaLimite || 35000); continue; }
+        JOB.fora.add(k); JOB.avisos.add(limite ? "O limite grátis de hoje da IA " + nome + " acabou. Continue amanhã de onde parou." : "A IA " + nome + " não respondeu: " + e.message.slice(0,140));
+        break;
+      }
+    }
+  }
+  return null;
+}
+const iaAcabou = () => temIA() && ![["gemini",S.cfg.geminiKey],["groq",S.cfg.groqKey],["openrouter",S.cfg.openrouterKey],["mistral",S.cfg.mistralKey]].some(([n,k]) => k && !JOB.fora.has(n));
+const listaIA = l => l.map((o,i) => JSON.stringify({i, titulo:o.titulo, autor:semAutor(o) ? "" : o.autor, genero:o.categoria||"", editora:o.editora||"", ...(o._texto ? {referencia:o._texto.slice(0,700)} : {})})).join("\n");
+
+async function lerCapas(l){
+  const porVez = S.cfg.geminiKey && !JOB.fora.has("gemini-img") ? 6 : 3;
+  for(let i = 0; i < l.length && !JOB.parar; i += porVez){
+    const p = l.slice(i, i+porVez);
+    const r = await iaLote("Cada imagem é a capa de um livro de biblioteca escolar, na ordem 0 a " + (p.length-1) + ". Leia SOMENTE o que está impresso. "
+      + "Responda só com uma lista JSON: [{\"i\":0,\"titulo\":\"título impresso\",\"autor\":\"autor impresso\"}]. "
+      + "Não confunda autor com ilustrador, tradutor, adaptador, organizador de coleção ou editora. Se o autor não aparece ou não dá para ler, deixe \"\". Não complete de memória.", p.map(x => x.o.capa.split(",")[1]));
+    if(!r) return;
+    r.forEach(a => { const x = p[a.i]; if(!x || !a.autor || palavras(a.autor).length < 4) return;
+      const lido = new Set(palavras(a.titulo).split(" ")), t = chaveTitulo(x.o.titulo).split(" ").filter(w=>w.length>2), bate = t.filter(w => [...lido].some(z=>parecida(z,w))).length;
+      const autor = nomeLimpo(a.autor).split(" ").map(w => w.length > 2 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(" ").replace(/ (De|Da|Do|Dos|Das|E) /g, m=>m.toLowerCase());
+      if(x.r.autor && mesmoAutor(x.r.autor, autor)){ x.r.certo = true; x.r.fonte += " e capa"; return; }
+      if(x.r.autor && !x.r.certo || !x.r.autor) Object.assign(x.r, {autor, fonte:"capa do livro", certo: t.length > 0 && bate/t.length >= .6}); });
+  }
+}
+
+/* último recurso: IA que pesquisa no Google. Depende do plano da chave. */
+async function pesquisarNaWeb(l){
+  if(!S.cfg.geminiKey || JOB.fora.has("web") || !l.length) return;
+  for(const modelo of ["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"]){
+    try{
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent", {method:"POST",
+        headers:{"Content-Type":"application/json", "x-goog-api-key":S.cfg.geminiKey.trim()},
+        body:JSON.stringify({contents:[{parts:[{text:"Pesquise na internet quem escreveu cada livro, em edição brasileira. Responda só com uma lista JSON [{\"i\":0,\"autor\":\"\"}]. Se não encontrar uma página que confirme, deixe \"\".\n" + listaIA(l.map(x=>x.o))}]}], tools:[{google_search:{}}]})});
+      if(!r.ok) continue;
+      const c = ((await r.json()).candidates||[])[0] || {}, g = c.groundingMetadata || {}, txt = ((c.content||{}).parts||[]).filter(p=>!p.thought).map(p=>p.text||"").join("");
+      const links = (g.groundingChunks||[]).map(x=>x.web).filter(Boolean).slice(0,3).map(w=>({t:String(w.title||"").slice(0,60), u:w.uri}));
+      const m = txt.match(/\[[\s\S]*\]/); await espera(4300);
+      if(m && links.length) JSON.parse(m[0]).forEach(a => { const x = l[a.i]; if(x && !x.r.autor && palavras(a.autor).length > 3) Object.assign(x.r, {autor:nomeLimpo(a.autor), fonte:"pesquisa no Google", certo:false, links}); });
+      if(g.searchEntryPoint) JOB.buscaGoogle = g.searchEntryPoint.renderedContent;
+      return;
+    }catch(e){}
+  }
+  JOB.fora.add("web");
+}
+
+async function escrever(l, quer){
+  for(let i = 0; i < l.length && !JOB.parar; i += 6){
+    const p = l.slice(i, i+6);
+    const r = await iaLote("Você é bibliotecário escolar no Brasil. Para cada livro abaixo, escreva uma sinopse de 2 a 4 frases em português do Brasil, no estilo de contracapa, sem contar o final.\n"
+      + "Use a referência quando houver, com suas próprias palavras. Se você não conhece o livro, NÃO invente enredo nem personagens: descreva o tema de forma geral pelo título e gênero e marque conhecido=false.\n"
+      + "Se o autor estiver vazio e você souber com segurança quem escreveu, informe em autor; senão deixe \"\".\n"
+      + "genero: um destes valores: " + CATEGORIAS.join(", ") + ".\n"
+      + "Responda só com uma lista JSON: [{\"i\":0,\"sinopse\":\"\",\"conhecido\":true,\"autor\":\"\",\"genero\":\"\"}]\n\nLivros:\n"
+      + listaIA(p.map(x => Object.assign({}, x.o, {_texto:x.r.texto}, x.r.certo && semAutor(x.o) ? {autor:x.r.autor} : {}))), []);
+    if(!r) return;
+    r.forEach(a => { const x = p[a.i]; if(!x) return;
+      if(quer.sinopse && semSinopse(x.o) && a.sinopse && a.sinopse.length > 40){ x.sinopse = String(a.sinopse).trim().slice(0,900); x.sinopseIA = a.conhecido === true || x.r.texto ? "ia" : "geral"; }
+      if(semAutor(x.o) && !x.r.autor && palavras(a.autor).length > 3) Object.assign(x.r, {autor:nomeLimpo(a.autor), fonte:"palpite da IA", certo:false});
+      const c = CATEGORIAS.find(z => semAcento(z) === semAcento(a.genero)); if(c && c !== "Outros" && !x.r.categoria) x.r.categoria = c; });
+  }
+}
+
+async function completarLivros(lista, quer){
+  if(JOB.rodando) return;
+  Object.assign(JOB, {rodando:true, parar:false, feitos:0, total:lista.length, autores:0, sinopses:0, sugestoes:0, ultimos:[], avisos:new Set(), fora:new Set(), bib:bid()});
+  let luz = null; try{ luz = await navigator.wakeLock.request("screen"); }catch(e){}
+  const passo = t => { JOB.etapa = t; mostrarJob(); };
+  try{
+    for(let i = 0; i < lista.length && !JOB.parar && JOB.bib === bid(); i += 12){
+      const l = lista.slice(i, i+12).map(id => obra(id)).filter(o => o && (quer.autor && semAutor(o) || quer.sinopse && semSinopse(o))).map(o => ({o, r:{autor:"", extra:{}}}));
+      if(l.length){
+        passo("Procurando nos catálogos da internet");
+        for(let k = 0; k < l.length && !JOB.parar; k += 4) await Promise.all(l.slice(k,k+4).map(async x => { x.r = await nosCatalogos(x.o).catch(() => x.r); }));
+        const falta = () => quer.autor ? l.filter(x => semAutor(x.o) && !x.r.certo) : [];
+        if(temIA() && !JOB.parar){
+          const capas = falta().filter(x => /^data:image/.test(x.o.capa||""));
+          if(capas.length){ passo("Lendo o nome do autor nas capas"); await lerCapas(capas); }
+          const nada = falta().filter(x => !x.r.autor);
+          if(nada.length && !JOB.fora.has("web")){ passo("Pesquisando no Google"); for(let k = 0; k < nada.length; k += 6) await pesquisarNaWeb(nada.slice(k,k+6)); }
+          const texto = l.filter(x => quer.sinopse && semSinopse(x.o) || quer.autor && semAutor(x.o) && !x.r.autor);
+          if(texto.length && !JOB.parar){ passo("Escrevendo sinopses"); await escrever(texto, quer); }
+        }
+        if(JOB.bib !== bid()) break;
+        passo("Guardando");
+        await guardarCompletos(l, quer);
+      }
+      JOB.feitos = Math.min(lista.length, i+12); mostrarJob();
+      if(quer.sinopse && iaAcabou()) JOB.parar = true;   // sem IA, seguir só gastaria consultas
+    }
+  }catch(e){ JOB.avisos.add("Parou por um erro ao guardar: " + e.message + ". O que já foi guardado está salvo."); }
+  try{ if(luz) await luz.release(); }catch(e){}
+  JOB.rodando = false; JOB.etapa = JOB.parar ? "Pausado" : "Terminado";
+  if(tela === "completar" || tela === "obra") desenhar();
+  avisar(`${JOB.parar?"Pausado":"Terminado"}: ${JOB.autores} autor(es) e ${JOB.sinopses} sinopse(s).`);
+}
+
+async function guardarCompletos(l, quer){
+  const b = FB.F.writeBatch(FB.db); let n = 0;
+  l.forEach(x => {
+    const o = obra(x.o.id); if(!o) return;      // alguém removeu enquanto procurava
+    const m = {}, r = x.r;
+    if(quer.autor && semAutor(o)){
+      if(r.autor && r.certo){ m.autor = r.autor; m.fonteAutor = r.fonte; if(o.sugestao) m.sugestao = FB.F.deleteField(); JOB.autores++; }
+      else if(r.autor){ m.sugestao = Object.assign({autor:r.autor, fonte:r.fonte}, r.links ? {links:r.links} : {}); JOB.sugestoes++; }
+    }
+    if(quer.sinopse && semSinopse(o) && x.sinopse){ m.sinopse = x.sinopse; m.sinopseIA = x.sinopseIA; JOB.sinopses++; }
+    if(r.categoria && (!o.categoria || o.categoria === "Outros")) m.categoria = r.categoria;
+    Object.keys(r.extra||{}).forEach(k => { if(!o[k]) m[k] = r.extra[k]; });
+    /* só conta como procurado se a busca foi completa; senão volta na próxima vez */
+    if(!(quer.sinopse && semSinopse(o) && !m.sinopse)) m.buscadoEm = hoje();
+    if(!Object.keys(m).length) return;
+    b.update(refDoc("obras", o.id), m); n++;
+    if(m.autor || m.sinopse || m.sugestao && r.autor && !r.certo) JOB.ultimos.unshift({id:o.id, autor:m.autor||"", sug:r.autor && !r.certo && semAutor(o) ? r.autor : "", fonte:r.fonte||"", sin:!!m.sinopse});
+  });
+  JOB.ultimos = JOB.ultimos.slice(0,15);
+  if(n) await b.commit();
+}
+function mostrarJob(){
+  if(tela !== "completar") return;
+  const p = JOB.total ? Math.round(JOB.feitos/JOB.total*100) : 0, a = $("#jobNum"), b = $("#jobBar"), c = $("#jobEtapa"), u = $("#jobUltimos");
+  if(a) a.innerHTML = `${milhar(JOB.feitos)}<small>de ${milhar(JOB.total)}</small>`; if(b) b.style.width = p + "%"; if(c) c.textContent = JOB.etapa + "..."; if(u) u.innerHTML = ultimosJob();
+}
+const ultimosJob = () => JOB.ultimos.map(u => { const o = obra(u.id); return o ? `<button class="linhaLivro" data-acao="abrirObra" data-id="${o.id}">${capaHtml(o,"capa-m")}<span class="info"><strong>${esc(o.titulo)}</strong>
+  ${u.autor?`<small><b>${esc(u.autor)}</b>, ${esc(u.fonte)}</small>`:u.sug?`<small>Talvez ${esc(u.sug)}, para conferir</small>`:""}${u.sin?`<small>Sinopse escrita</small>`:""}</span></button>` : ""; }).join("");
+
+TELAS.completar = () => {
+  if(!ehAdmin()) return `<div class="vazio">Só o administrador da biblioteca pode completar as fichas em lote.</div>`;
+  const a = S.obras.filter(semAutor), s = S.obras.filter(semSinopse), sug = S.obras.filter(temSugestao), quer = ctx.quer || (ctx.quer = {autor:true, sinopse:true});
+  const fila = S.obras.filter(o => quer.autor && semAutor(o) && !temSugestao(o) || quer.sinopse && semSinopse(o)), novos = fila.filter(o => !o.buscadoEm), q = ctx.qs || 20;
+  return `
+  ${JOB.rodando ? `<section class="heroi"><div class="onde" id="jobEtapa">${esc(JOB.etapa)}...</div><div class="total" id="jobNum">${milhar(JOB.feitos)}<small>de ${milhar(JOB.total)}</small></div>
+      <div class="faixaAcervo"><i id="jobBar" class="s-disp" style="flex:none;width:${JOB.total?JOB.feitos/JOB.total*100:0}%"></i></div>
+      <p style="margin:0 0 14px">Deixe o aplicativo aberto. Você pode usar outras telas enquanto isso.</p><button class="btn sec" style="color:var(--ouroTopo)" data-acao="pausarCompletar">Pausar</button></section>`
+  : `<section class="heroi"><div class="antesDepois"><div><small>Sem autor</small><b>${milhar(a.length)}</b></div><div><small>Sem sinopse</small><b>${milhar(s.length)}</b></div></div>
+      <p style="margin:12px 0 0">O app procura em catálogos do mundo todo, lê o nome na capa e escreve a sinopse. O que já está preenchido não muda.</p></section>
+    ${temIA() ? "" : `<div class="aviso"><b>Falta uma chave de IA.</b> Sem ela, o app só procura autores nos catálogos: não lê capas nem escreve sinopses. A do Gemini é grátis.
+      <button class="btn mini sec" style="margin-top:8px" data-acao="ajustes">Colocar em Ajustes</button></div>`}
+    <div class="duo">${[["autor","pessoa","Autor"],["sinopse","pagina","Sinopse"]].map(([k,i,n])=>`<button class="tile liga ${quer[k]?"on":""}" data-acao="querCompletar" data-v="${k}" aria-pressed="${!!quer[k]}">${ico(quer[k]?"certo":i)}<span>${n}</span></button>`).join("")}</div>
+    <button class="rapido" data-acao="iniciarCompletar" ${fila.length?"":"disabled"}>${ico("brilho")}<div><strong>${fila.length?`Completar ${milhar(novos.length||fila.length)} ${(novos.length||fila.length)===1?"ficha":"fichas"}`:"Tudo completo"}</strong>
+      <span>${novos.length?"Você pode pausar e continuar depois":fila.length?"Tentar de novo as que não foram encontradas":"Nenhuma ficha faltando"}</span></div></button>`}
+  ${[...JOB.avisos].map(t=>`<div class="aviso">${esc(t)}</div>`).join("")}
+  ${sug.length?`<div class="cartao"><h2>Autores para você conferir (${milhar(sug.length)})</h2><p class="rot" style="margin-top:0">Não tive certeza destes. Só entram na ficha se você aceitar.</p>
+    ${sug.slice(0,q).map(o=>`<div class="sugere">${capaHtml(o,"capa-l")}<div><strong>${esc(o.titulo)}</strong><span>${esc(o.sugestao.autor)}</span><small>${esc(o.sugestao.fonte)}${(o.sugestao.links||[]).map(l=>/^https:\/\//.test(l.u)?` · <a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||"ver página")}</a>`:"").join("")}</small>
+      <div class="linhab" style="margin:8px 0 0"><button class="chip on" data-acao="aceitarAutor" data-id="${o.id}">${ico("certo")} Aceitar</button><button class="chip" data-acao="recusarAutor" data-id="${o.id}">Não é</button><button class="chip" data-acao="abrirObra" data-id="${o.id}">Ver</button></div></div></div>`).join("")}
+    ${sug.length>q?`<button class="btn mini sec" data-acao="maisSug">Mostrar mais (${milhar(sug.length-q)})</button>`:""}
+    ${JOB.buscaGoogle && sug.some(o=>o.sugestao.links)?`<iframe class="buscaG" sandbox="allow-popups" title="Sugestões de pesquisa do Google" srcdoc="${esc(JOB.buscaGoogle)}"></iframe>`:""}</div>`:""}
+  ${JOB.ultimos.length?`<div class="cartao"><h2>Encontrados agora</h2><div id="jobUltimos">${ultimosJob()}</div></div>`:`<div id="jobUltimos"></div>`}`;
+};
+
 const RELS = [["acervo","Lista completa do acervo"],["trocar","Etiquetas para trocar"],["categoria","Livros por categoria"],["autor","Livros por autor"],
   ["emprestados","Livros emprestados"],["atrasados","Livros atrasados"],["disponiveis","Livros disponíveis"],
   ["historico","Histórico de empréstimos"],["estante","Acervo por estante"],["quantidade","Quantidade por categoria"],
@@ -3580,8 +3846,11 @@ TELAS.ajustes = () => ehAluno() ? `
     </div>
     <div class="campo"><label>🔵 Google Gemini <span style="color:var(--disp);font-size:11px">GRATUITO</span></label>
       <input data-cfg="geminiKey" value="${esc(S.cfg.geminiKey||'')}" placeholder="AIza... — grátis em aistudio.google.com">
-<div class="rot" style="margin-top:4px">Usa flash-lite → 2.5-flash automaticamente</div>
+<div class="rot" style="margin-top:4px">Usa o modelo Flash-Lite. No plano grátis, o Google pode usar os textos e capas enviados para melhorar os produtos dele.</div>
     </div>
+    <div class="campo"><label>Google Livros <span style="color:var(--disp);font-size:11px">GRATUITO, opcional</span></label>
+      <input data-cfg="livrosKey" value="${esc(S.cfg.livrosKey||'')}" placeholder="chave da Books API, em console.cloud.google.com">
+      <div class="rot" style="margin-top:4px">Melhora muito a busca de autores e capas. Sem ela, o Google costuma recusar as consultas.</div></div>
     <div class="campo"><label>🟣 OpenRouter <span style="color:var(--disp);font-size:11px">GRATUITO</span></label>
       <input data-cfg="openrouterKey" value="${esc(S.cfg.openrouterKey||'')}" placeholder="sk-or-... — grátis em openrouter.ai">
     </div>
@@ -4276,7 +4545,10 @@ const ACOES = {
   cancelarEdicao: () => { ctx.editando = false; desenhar(); },
   salvarEdicao: async () => {
     const o = Object.assign({}, obra(ctx.id));
+    const antes = {autor:o.autor||"", sinopse:o.sinopse||""};
     document.querySelectorAll("[data-edit]").forEach(i => o[i.dataset.edit] = i.value);
+    if(o.autor !== antes.autor){ delete o.fonteAutor; delete o.sugestao; }
+    if(o.sinopse !== antes.sinopse) delete o.sinopseIA;
     o.codigos = [...new Set([...(o.codigos || []), limparCodigo(o.isbn)].filter(Boolean))];
     await guardar("obras", o);
     gravarCatalogo(o);
@@ -4448,6 +4720,27 @@ const ACOES = {
     }
     if(ctx === c) desenhar();
   },
+  querCompletar: el => { const q = ctx.quer, k = el.dataset.v; q[k] = !q[k]; if(!q.autor && !q.sinopse) q[k === "autor" ? "sinopse" : "autor"] = true; desenhar(); },
+  iniciarCompletar: () => {
+    if(!exigeAdmin() || JOB.rodando) return;
+    const quer = Object.assign({}, ctx.quer), fila = S.obras.filter(o => quer.autor && semAutor(o) && !temSugestao(o) || quer.sinopse && semSinopse(o)), novos = fila.filter(o => !o.buscadoEm);
+    completarLivros((novos.length ? novos : fila).map(o=>o.id), quer); desenhar(); window.scrollTo(0,0);
+  },
+  pausarCompletar: () => { JOB.parar = true; JOB.etapa = "Pausando, terminando os livros atuais"; mostrarJob(); },
+  completarUma: async el => {
+    if(JOB.rodando){ avisar("Já há uma busca em andamento. Espere terminar.", "erro"); return; }
+    const id = ctx.id; el.disabled = true; avisar("Procurando autor e sinopse...");
+    await completarLivros([id], {autor:true, sinopse:true});
+    const o = obra(id); if(o && temSugestao(o)) avisar("Achei um autor provável. Confira na ficha.");
+    else if(JOB.avisos.size) avisar([...JOB.avisos][0], "erro");
+    else if(!JOB.autores && !JOB.sinopses) avisar("Não encontrei nada confiável para este livro.", "erro");
+  },
+  maisSug: () => { const y = window.scrollY; ctx.qs = (ctx.qs||20) + 30; desenhar(); window.scrollTo(0,y); },
+  aceitarAutor: async el => { const o = obra(el.dataset.id), y = window.scrollY; if(!o || !o.sugestao) return;
+    try{ await FB.F.updateDoc(refDoc("obras", o.id), {autor:o.sugestao.autor, fonteAutor:o.sugestao.fonte + ", conferido", sugestao:FB.F.deleteField()}); desenhar(); window.scrollTo(0,y); avisar("Autor guardado."); }
+    catch(e){ avisar("Não consegui guardar. Confira a internet.", "erro"); } },
+  recusarAutor: async el => { const y = window.scrollY;
+    try{ await FB.F.updateDoc(refDoc("obras", el.dataset.id), {sugestao:FB.F.deleteField()}); desenhar(); window.scrollTo(0,y); }catch(e){ avisar("Não consegui guardar. Confira a internet.", "erro"); } },
   verRepetidos: () => ir("relatorios", {tipo:"repetidos"}),
   modoLista: el => {
     try{ localStorage.setItem("maximus:modo", el.dataset.v); }catch(e){}

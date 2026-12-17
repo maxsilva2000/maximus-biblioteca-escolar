@@ -3,7 +3,7 @@
    para o aplicativo abrir mesmo com a rede ruim e para as atualizações chegarem
    sem precisar limpar nada no celular. */
 
-const CACHE = "maximus-biblioteca-v10";
+const CACHE = "maximus-biblioteca-v11";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./marca.png", "./icone-192.png", "./icone-512.png"];
 
@@ -33,6 +33,9 @@ self.addEventListener("fetch", e => {
     }).catch(() => new Response("", {status: 504}))));
     return;
   }
+
+  /* Catálogos, IA e capas de outros sites: direto na rede, sem encher o cache. */
+  if (url.origin !== self.location.origin) return;
 
   /* Arquivos do aplicativo: primeiro a rede, cache como reserva. */
   e.respondWith(
