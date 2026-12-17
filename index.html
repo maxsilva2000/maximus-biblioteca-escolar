@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icone-livro-192.png">
-<link rel="icon" type="image/png" href="icone-livro-192.png">
+<link rel="apple-touch-icon" href="escudo-biblioteca-192.png">
+<link rel="icon" type="image/png" href="escudo-biblioteca-192.png">
 <meta name="apple-mobile-web-app-title" content="Máximus Biblioteca">
 <title>Máximus Biblioteca Escolar</title>
 <style>
@@ -354,7 +354,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* ---------- ajustes finos de tela grande ---------- */
 @media (min-width: 1000px){
   .marca{padding:30px 24px}
-  .marca img{width:104px!important;height:104px!important}
+  .marca img{width:128px!important;height:128px!important}
   .marca .nome{font-size:30px}
 
   /* os números viram cartões lado a lado, em vez de linhas largas e vazias */
@@ -382,7 +382,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .wrap{max-width:660px;padding:18px 20px}
   .btn{width:100%}
   .painel .num b{font-size:22px}
-  .marca img{width:104px!important;height:104px!important}
+  .marca img{width:128px!important;height:128px!important}
 }
 
 @media print{
@@ -1309,7 +1309,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-11";
+const VERSAO = "2026.12.17-12";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -2706,7 +2706,7 @@ const faixaData = () => {
   return c ? `<div class="faixaData"><span class="emoji">${c[3]}</span>${esc(c[4])}</div>` : "";
 };
 const blocoMarca = (escola) => `<div class="marca">
-  ${marcaImg("width:120px;height:120px;object-fit:contain;display:block;margin:0 auto")}
+  ${S.cfg && S.cfg.logo ? marcaImg("width:120px;height:120px;object-fit:contain;display:block;margin:0 auto") : `<img src="escudo-biblioteca-512.png" alt="Máximus Biblioteca" style="width:148px;height:148px;border-radius:34px;display:block;margin:0 auto">`}
   <div class="nome">MÁXIMUS</div><div class="fio"></div><div class="desc">Biblioteca Escolar</div>
   ${escola ? `<div class="escolaMarca">${esc(escola)}</div>` : ""}</div>${faixaData()}`;
 
