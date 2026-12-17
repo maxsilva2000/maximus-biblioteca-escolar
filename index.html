@@ -1054,19 +1054,22 @@ function mostrarAcervo(){
 }
 const maiorMarca = vs => { let m = 0; vs.forEach(v => { if(v.m !== Infinity && v.m > m) m = v.m; }); return m; };
 
-async function baixarAcervo(b, vez){
-  const s = await FB.F.getDocsFromServer(refCol("obras"));
-  if(COPIA.vez !== vez) return;
-  const novo = new Map(s.docs.map(d => [d.id, doServidor(d)])), ate = maiorMarca([...novo.values()]);
+function trocarCopia(novo, ate, completoEm){
   COPIA.mapa.forEach((v, id) => {   // o que chegou pela escuta enquanto baixava é mais novo
     const n = novo.get(id);
     if(n ? v.m > n.m : v.m > ate && !COPIA.sumidos.has(id)) novo.set(id, v);
   });
   COPIA.sumidos.forEach((m, id) => { const n = novo.get(id); if(n && n.m < m) novo.delete(id); });
   COPIA.mapa = novo; COPIA.marca = Math.max(COPIA.marca, ate);
-  COPIA.meta = {completoEm:Date.now(), vale:VALIDADE() + Math.random()*DIA_MS, tudoEm:COPIA.tudoEm, conferidoEm:(COPIA.meta||{}).conferidoEm||0};
+  COPIA.meta = {completoEm, vale:VALIDADE() + Math.random()*DIA_MS, tudoEm:COPIA.tudoEm, conferidoEm:(COPIA.meta||{}).conferidoEm||0};
   mostrarAcervo();
-  await gravarCopia(b, vez, [...novo].filter(([,v]) => v.m !== Infinity), [], true);
+}
+async function baixarAcervo(b, vez){
+  const s = await FB.F.getDocsFromServer(refCol("obras"));
+  if(COPIA.vez !== vez) return;
+  const novo = new Map(s.docs.map(d => [d.id, doServidor(d)]));
+  trocarCopia(novo, maiorMarca([...novo.values()]), Date.now());
+  await gravarCopia(b, vez, [...COPIA.mapa].filter(([,v]) => v.m !== Infinity), [], true);
 }
 function escutarMudancas(b, vez){
   const F = FB.F, vale = () => COPIA.vez === vez;
@@ -1115,12 +1118,154 @@ async function conferirQuantidade(b, vez){
     if(COPIA.vez !== vez || !COPIA.meta) return;
     const conta = async () => (await FB.F.getCountFromServer(refCol("obras"))).data().count;
     const difere = async () => { const n = await conta(); return COPIA.vez === vez && n !== COPIA.mapa.size; };
-    if(!(await difere())) return;
+    if(!(await difere())){ agendarPacotes(b, vez); return; }
     await espera(5000);                                   // pode ser alguém cadastrando neste instante
     if(!(await difere()) || Date.now() - (COPIA.meta.conferidoEm||0) < DIA_MS/2) return;
     COPIA.meta.conferidoEm = Date.now();
     await baixarAcervo(b, vez);
+    if(COPIA.vez === vez && !(await difere())) agendarPacotes(b, vez);
   }catch(e){}
+}
+/* ---------- Pacotes do acervo ----------
+   O banco cobra por documento lido. Para um aparelho novo não ler os livros um a um, a equipe deixa
+   prontas cópias do acervo em pacotes de até 700 KB, dentro de config. Os livros continuam sendo a
+   verdade: os pacotes só aceleram a primeira cópia, e o que mudou depois vem pela escuta de sempre.
+   pacotes: a lista em ordem (o mais novo vale sobre o mais velho). pacotes-indice: a impressão de cada
+   livro já empacotado, para mandar depois só o que mudou. */
+const TAM_PACOTE = 700000, MUDANCAS_PACOTE = 100, MAX_PACOTES_NOVOS = 12;
+const refPacote = n => FB.F.doc(FB.db, "bibliotecas", bid(), "config", n);
+let PACOTES = {b:"", info:null, fazendo:false, feito:0, de:0};
+const canonico = v => Array.isArray(v) ? v.map(canonico) : v && typeof v === "object"
+  ? (typeof v.toMillis === "function" ? (() => { throw new Error("data do servidor dentro do livro"); })() : Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, canonico(v[k])]))) : v;
+function impressao(s){   // cyrb53
+  let a = 0xdeadbeef, c = 0x41c6ce57;
+  for(let i = 0; i < s.length; i++){ const x = s.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); c = Math.imul(c ^ x, 1597334677); }
+  a = Math.imul(a ^ (a>>>16), 2246822507) ^ Math.imul(c ^ (c>>>13), 3266489909);
+  c = Math.imul(c ^ (c>>>16), 2246822507) ^ Math.imul(a ^ (a>>>13), 3266489909);
+  return (4294967296 * (2097151 & c) + (a>>>0)).toString(36);
+}
+async function lerInfoPacotes(b){
+  const d = await FB.F.getDocFromServer(refPacote("pacotes"));
+  const i = d.exists() && Array.isArray(d.data().lista) ? d.data() : null;
+  if(bid() === b){ PACOTES.b = b; PACOTES.info = i; }
+  return i;
+}
+const idadePacotes = i => Date.now() - i.completoEm;
+const pacotesValem = i => !!i && i.v > 0 && i.lista.length > 0 && (i.tudoEm||0) === COPIA.tudoEm && idadePacotes(i) < 25*DIA_MS && idadePacotes(i) > -DIA_MS;
+async function usarPacotes(b, vez, info){
+  const refs = info.lista.map(x => refPacote(x.n)), partes = new Array(refs.length);
+  let k = 0;
+  await Promise.all([1,2,3,4].map(async () => { while(k < refs.length){ const i = k++, d = await FB.F.getDoc(refs[i]); if(!d.exists()) throw new Error("pacote faltando"); partes[i] = JSON.parse(d.data().t); } }));
+  if(COPIA.vez !== vez) return true;
+  const novo = new Map();
+  partes.forEach(q => { q.x.forEach(id => novo.delete(id)); q.l.forEach(([id, m, o]) => novo.set(id, {o, m})); });
+  if(novo.size !== info.total) throw new Error("pacotes incompletos");
+  trocarCopia(novo, info.marca, info.completoEm);
+  COPIA.meta.conferidoEm = 0;   // cópia vinda de pacote: se a quantidade não bater, baixa inteira já
+  await gravarCopia(b, vez, [...COPIA.mapa].filter(([,v]) => v.m !== Infinity), [], true);
+  return true;
+}
+const textoPacotes = () => PACOTES.fazendo ? (PACOTES.de ? `Preparando, ${PACOTES.feito} de ${PACOTES.de}. Deixe o aplicativo aberto.` : "Conferindo o acervo...")
+  : PACOTES.b === bid() && PACOTES.info && PACOTES.info.v ? `Prontos: ${milhar(PACOTES.info.total)} livros em ${PACOTES.info.lista.length} ${PACOTES.info.lista.length===1?"pacote":"pacotes"}, de ${new Date(PACOTES.info.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}. O aplicativo atualiza sozinho.`
+  : "Economizam o limite grátis do banco quando alguém entra pela primeira vez. O aplicativo prepara sozinho, no Wi-Fi.";
+function mostrarPacotes(){
+  const p = $("#txtPacotes"), b = $("#btPacotes");
+  if(p) p.textContent = textoPacotes();
+  if(b){ b.disabled = PACOTES.fazendo; b.textContent = PACOTES.fazendo ? "Preparando..." : "Preparar agora"; }
+}
+/* um aparelho só faz a cópia grande ou os pacotes de cada vez */
+async function pegarVez(campo){
+  const eu = USUARIO.uid + Math.random().toString(36).slice(2,8);
+  return await FB.F.runTransaction(FB.db, async tx => {
+    const d = await tx.get(refPacote("pacotes")), x = d.exists() ? d.data() : {}, em = x[campo] && x[campo].em || 0;
+    if(Date.now() - em < 10*60000 && em < Date.now() + 60000) return null;
+    tx.set(refPacote("pacotes"), {[campo]:{em:Date.now(), por:eu}}, {merge:true});
+    return eu;
+  });
+}
+/* renova a cópia: pelos pacotes, se servirem; senão, livro por livro */
+async function renovarCopia(b, vez, temCopia){
+  const i = await lerInfoPacotes(b).catch(e => { if(e && e.code === "resource-exhausted") throw e; return null; });
+  if(COPIA.vez !== vez) return;
+  if(pacotesValem(i) && !(temCopia && i.completoEm <= COPIA.meta.completoEm) && (!temCopia || !daEquipe() || idadePacotes(i) < VALIDADE())){
+    try{ if(await usarPacotes(b, vez, i)) return; }catch(e){ if(e && e.code === "resource-exhausted") throw e; }
+    if(COPIA.vez !== vez) return;
+  }else if(temCopia && pacotesValem(i) && !daEquipe()) return;   // quem só consulta espera a equipe renovar
+  if(temCopia && daEquipe() && !(await pegarVez("copiando").catch(() => "segue"))) return;
+  await baixarAcervo(b, vez);
+  if(temCopia && COPIA.vez === vez) agendarPacotes(b, vez);
+}
+/* chamada quando a cópia deste aparelho já bateu com a nuvem */
+function agendarPacotes(b, vez){
+  if(!daEquipe()) return;
+  setTimeout(() => fazerPacotes(b, vez, false).catch(()=>{}), 3000 + Math.random()*12000);
+}
+async function fazerPacotes(b, vez, manual){
+  const vale = () => COPIA.vez === vez && bid() === b;
+  if(PACOTES.fazendo || !vale() || !COPIA.meta || !daEquipe() || !COPIA.mapa.size) return "nada";
+  PACOTES.fazendo = true; PACOTES.feito = PACOTES.de = 0; if(manual) mostrarPacotes();
+  const escritos = [];
+  try{
+    let info = await lerInfoPacotes(b);
+    if(!vale()) return "nada";
+    if([...COPIA.mapa.values()].some(v => v.m === Infinity)) return "nada";
+    const mapa = new Map(COPIA.mapa), marca = COPIA.marca, completo = COPIA.meta.completoEm, tudoEm = COPIA.tudoEm, sumidos = new Map(COPIA.sumidos);
+    const serve = info && info.v > 0 && info.lista.length && (info.tudoEm||0) === tudoEm && idadePacotes(info) > -DIA_MS && idadePacotes(info) < 25*DIA_MS;
+    const igualOuNova = !serve || completo >= info.completoEm;
+    if(serve && !manual){
+      let n = Math.abs(mapa.size - info.total); mapa.forEach(v => { if(v.m > info.marca) n++; });
+      if(n < MUDANCAS_PACOTE && !(completo > info.completoEm + DIA_MS)) return "em dia";
+    }
+    let indice = {};
+    if(serve){ const d = await FB.F.getDocFromServer(refPacote("pacotes-indice")); if(d.exists() && d.data().v === info.v) indice = JSON.parse(d.data().t); else info = Object.assign({}, info, {quebrado:true}); }
+    if(!vale()) return "nada";
+    let base = !serve || info.quebrado || info.lista.filter(x => x.novo).length >= MAX_PACOTES_NOVOS;
+    if(base && !igualOuNova) return "nada";   // esta cópia é mais velha que os pacotes: não refaz
+    const novoIndice = base ? {} : Object.assign({}, indice), vai = [], x = [];
+    let passo = 0;
+    for(const [id, v] of mapa){
+      if(++passo % 150 === 0) await espera(0);
+      if(!base && !igualOuNova && !(v.m > info.marca - FOLGA)) continue;
+      const s = JSON.stringify(canonico(v.o)), q = impressao(s);
+      if(base || indice[id] !== q){ vai.push(`[${JSON.stringify(id)},${v.m},${s}]`); novoIndice[id] = q; }
+    }
+    if(!base) Object.keys(indice).forEach(id => { if(!mapa.has(id) && (igualOuNova || sumidos.has(id))){ x.push(id); delete novoIndice[id]; } });
+    /* junta em pacotes, medindo em bytes */
+    const medir = s => new Blob([s]).size, lotes = []; let atual = [], tam = 0;
+    for(const s of vai){ const n = medir(s) + 1; if(n > 950000) throw new Error("livro grande demais"); if(tam + n > TAM_PACOTE && atual.length){ lotes.push([atual, tam]); atual = []; tam = 0; } atual.push(s); tam += n; }
+    if(atual.length || x.length) lotes.push([atual, tam]);
+    const peso = lotes.reduce((s,l) => s + l[1], 0), textoIndice = JSON.stringify(novoIndice);
+    if(textoIndice.length > 950000) return "grande";
+    const rede = navigator.connection || {};
+    if(!manual && peso > 3e6 && (EH_IOS || rede.saveData || rede.type === "cellular")) return "rede";   // envio grande só no Wi-Fi
+    if(!(await pegarVez("empacotando"))) return "ocupado";
+    const v = (info && info.v || 0) + 1, selo = Math.random().toString(36).slice(2,8), lista = [];
+    PACOTES.de = lotes.length; if(manual) mostrarPacotes();
+    for(let i = 0; i < lotes.length; i++){
+      if(!vale()) throw new Error("mudou de biblioteca");
+      const n = `pacote-${v}-${selo}-${i}`; escritos.push(n);
+      await demora(FB.F.setDoc(refPacote(n), {t:`{"x":${i ? "[]" : JSON.stringify(x)},"l":[${lotes[i][0].join(",")}]}`}), 90000);
+      lista.push(base ? {n} : {n, novo:true}); PACOTES.feito = i + 1; if(manual) mostrarPacotes();
+    }
+    const saem = base && info ? info.lista.map(y => y.n) : [], refI = refPacote("pacotes"), refX = refPacote("pacotes-indice");
+    const total = Object.keys(novoIndice).length;
+    const velhos = await FB.F.runTransaction(FB.db, async tx => {
+      const d = await tx.get(refI), a = d.exists() ? d.data() : {};
+      if((a.v||0) !== v - 1) return null;   // outro aparelho publicou antes
+      const guardados = a.velhos || [];
+      tx.set(refI, {v, marca:base ? marca : Math.max(marca, info.marca), completoEm:serve && !base ? Math.max(completo, info.completoEm) : completo, tudoEm, total, em:Date.now(),
+        lista:base ? lista : info.lista.concat(lista), velhos:base ? saem : guardados, copiando:a.copiando||{}, empacotando:{em:0, por:""}});
+      tx.set(refX, {v, t:textoIndice});
+      return base ? guardados : [];
+    });
+    if(!velhos) throw new Error("outro aparelho publicou");
+    escritos.length = 0;
+    /* os pacotes da leva anterior ficam mais uma volta, para quem estiver no meio da leitura */
+    for(const n of velhos) FB.F.deleteDoc(refPacote(n)).catch(()=>{});
+    await lerInfoPacotes(b).catch(()=>{});
+    return "feito";
+  }catch(e){ escritos.forEach(n => FB.F.deleteDoc(refPacote(n)).catch(()=>{})); throw e; }
+  finally{ PACOTES.fazendo = false; if(manual) mostrarPacotes(); }
 }
 async function ouvirAcervo(){
   const b = bid(), vez = ++COPIA.vez;
@@ -1131,7 +1276,7 @@ async function ouvirAcervo(){
     COPIA.mapa = new Map(c.livros.map(l => [l.id, {o:l.o, m:l.m}]));
     COPIA.marca = c.meta.marca; COPIA.meta = c.meta; COPIA.tudoEm = c.meta.tudoEm||0;
     mostrarAcervo(); escutarMudancas(b, vez);
-    if(Date.now() - c.meta.completoEm > c.meta.vale || c.meta.completoEm > Date.now() + DIA_MS) baixarAcervo(b, vez).catch(()=>{});
+    if(Date.now() - c.meta.completoEm > c.meta.vale || c.meta.completoEm > Date.now() + DIA_MS) renovarCopia(b, vez, true).catch(()=>{});
     return;
   }
   try{
@@ -1139,7 +1284,7 @@ async function ouvirAcervo(){
     const a = await FB.F.getDoc(refApagados()).catch(() => null), t = a && a.exists() && a.data().tudoEm;
     if(COPIA.vez !== vez) return;
     COPIA.tudoEm = t && t.toMillis ? t.toMillis() : 0;
-    await baixarAcervo(b, vez);
+    await renovarCopia(b, vez, false);
     if(COPIA.vez === vez) escutarMudancas(b, vez);
   }catch(e){
     if(COPIA.vez !== vez) return;
@@ -1404,7 +1549,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-17";
+const VERSAO = "2026.12.17-18";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -4398,7 +4543,10 @@ TELAS.ajustes = () => ehDirecao() ? `
   ${ajudaIphone()}
   ${COPIA.meta ? `<div class="cartao"><h2>Cópia do acervo</h2>
     <p class="rot" style="margin-top:0">O acervo fica na nuvem e é o mesmo para todos. Este aparelho guarda uma cópia e busca só o que muda. Última cópia completa: ${new Date(COPIA.meta.completoEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}.</p>
-    <button class="btn mini sec" data-acao="baixarDeNovo">Baixar tudo de novo</button></div>` : ""}
+    <button class="btn mini sec" data-acao="baixarDeNovo">Baixar tudo de novo</button>
+    ${ehAdmin() ? `<h3 style="margin:20px 0 6px;font-size:17px">Pacotes para aparelhos novos</h3>
+    <p class="rot" id="txtPacotes" style="margin-top:0">${textoPacotes()}</p>
+    <button class="btn mini" id="btPacotes" data-acao="fazerPacotes" ${PACOTES.fazendo?"disabled":""}>${PACOTES.fazendo?"Preparando...":"Preparar agora"}</button>` : ""}</div>` : ""}
 
   <div class="cartao"><h2>Backup</h2>
     <p class="rot" style="margin-top:0">Os dados ficam na nuvem, ligados à sua conta. Ainda assim, vale baixar
@@ -5355,6 +5503,17 @@ const ACOES = {
   modelo: () => exportarPlanilha([{Titulo:"O Pequeno Príncipe", Autor:"Antoine de Saint-Exupéry", Editora:"Agir",
     Ano:2015, ISBN:"9788522008731", Edicao:"2a", Categoria:"Infantojuvenil", Paginas:96, Exemplares:3,
     Estante:"03", Prateleira:"02", Secao:"Literatura"}], "modelo-importacao"),
+  fazerPacotes: async () => {
+    if(!exigeAdmin()) return;
+    const b = bid(), vez = COPIA.vez;
+    if(!confirm("Preparar os pacotes agora?\n\nO envio pode ser grande. Use o Wi-Fi e deixe o aplicativo aberto até terminar.")) return;
+    try{
+      const n = (await FB.F.getCountFromServer(refCol("obras"))).data().count;
+      if(n !== COPIA.mapa.size){ avisar("A cópia deste aparelho ainda não bate com a nuvem. Toque em Baixar tudo de novo e repita.", "erro"); return; }
+      const r = await fazerPacotes(b, vez, true);
+      avisar(r === "feito" ? "Pacotes prontos." : r === "ocupado" ? "Outro aparelho já está preparando. Tente em 10 minutos." : "Não foi possível preparar agora. Tente de novo em instantes.", r === "feito" ? "ok" : "erro");
+    }catch(e){ avisar(porque(e, "Não consegui preparar os pacotes. Tente de novo."), "erro"); }
+  },
   baixarDeNovo: async el => {
     el.disabled = true; el.textContent = "Baixando...";
     try{ await baixarAcervo(bid(), COPIA.vez); avisar("Acervo atualizado: " + milhar(S.obras.length) + " livros."); }
