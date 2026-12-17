@@ -834,7 +834,12 @@ function ouvirCofre(){
     if(COFRE !== este) return;
     este.estado = "ok"; este.dados = d.exists() ? d.data() : {};
     sanearCfg(); pedirDesenho(); mudarChaves();
-  }, () => { if(COFRE === este){ este.estado = "negado"; pedirDesenho(); } });
+  }, e => {
+    if(COFRE !== este) return;
+    /* só a recusa da regra vale como "negado"; sem internet ou sem cota, não mexe em nada */
+    if(e && e.code === "permission-denied") este.estado = "negado"; else este.falha = (e && e.code) || "erro";
+    pedirDesenho();
+  });
 }
 function pararCofre(){ if(escutaCofre){ try{ escutaCofre(); }catch(e){} escutaCofre = null; } NA_CONFIG = {}; COFRE = {estado:"esperando", dados:{}}; }
 /* tira as chaves da configuração aberta: copia e apaga numa operação só, para nunca perder nenhuma */
@@ -1142,7 +1147,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-7";
+const VERSAO = "2026.12.17-8";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -3981,7 +3986,7 @@ TELAS.ajustes = () => ehAluno() ? `
       <li>Cole logo abaixo da linha que começa com <b>match /databases</b>. Não apague nada.</li><li>Toque em Publicar e volte aqui.</li></ol>
       <textarea id="textoRegra" readonly hidden rows="6" style="width:100%;margin-top:8px;font-size:12px">${esc(REGRA_CHAVES)}</textarea>
       <div class="linhab" style="margin:12px 0 0"><button class="btn mini" data-acao="copiarRegra">Copiar regra</button>
-        <a class="btn mini sec" style="text-decoration:none" href="https://console.firebase.google.com/project/${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||"_")}/firestore/rules" target="_blank" rel="noopener">Abrir o Firebase</a>
+        <a class="btn mini sec" style="text-decoration:none" href="https://console.firebase.google.com/project/${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||"_")}/firestore" target="_blank" rel="noopener">Abrir o Firebase</a>
         <button class="btn mini sec" data-acao="conferirRegra">Já publiquei, conferir</button></div></div>` : ""}
   </div>
 
@@ -4887,7 +4892,7 @@ const ACOES = {
     const novasCfg = {};
     document.querySelectorAll("[data-cfg]").forEach(i => { novasCfg[i.dataset.cfg] = i.value; });
     if(!exigeAdmin()) return;
-    if(COFRE.estado === "esperando"){ avisar("Ainda estou conectando. Tente de novo em instantes.", "erro"); return; }
+    if(COFRE.estado === "esperando"){ avisar(COFRE.falha === "resource-exhausted" ? "O limite grátis de hoje do banco de dados acabou. Nada foi alterado. Tente de novo amanhã." : "Ainda estou conectando. Tente de novo em instantes.", "erro"); return; }
     const novas = {};
     CHAVES.forEach(k => { if(k in novasCfg) novas[k] = novasCfg[k].trim(); });
     if(COFRE.estado === "ok" && Object.keys(novas).some(k => novas[k] !== (COFRE.dados[k]||""))){
@@ -4930,7 +4935,7 @@ const ACOES = {
     ouvirCofre(); desenhar();
     setTimeout(() => { if(tela === "ajustes") desenhar();
       const ok = chavesSeguras();
-      avisar(ok ? "Deu certo. As chaves estão protegidas." : COFRE.estado === "ok" ? "Regra certa, mas ainda estou mudando as chaves. Confira de novo em instantes." : "O Firebase ainda não liberou. Depois de publicar, pode levar um minuto.", ok ? "ok" : "erro"); }, 3000);
+      avisar(ok ? "Deu certo. As chaves estão protegidas." : COFRE.estado === "ok" ? "Regra certa, mas ainda estou mudando as chaves. Confira de novo em instantes." : COFRE.falha === "resource-exhausted" ? "O limite grátis de hoje do banco acabou. Confira amanhã." : "O Firebase ainda não liberou. Depois de publicar, pode levar um minuto.", ok ? "ok" : "erro"); }, 3000);
   },
   backup: () => {
     const dados = {versao:2, geradoEm:new Date().toISOString(), cfg:Object.fromEntries(Object.entries(S.cfg).filter(([k]) => k !== "apiKey" && !CHAVES.includes(k))), obras:S.obras, alunos:S.alunos, emprestimos:S.emprestimos};
