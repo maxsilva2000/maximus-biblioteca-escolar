@@ -789,11 +789,12 @@ function podeEscrever(){
   return true;
 }
 const guardar = (loja, obj) => { if(!podeEscrever()) return Promise.reject(new Error("sem permissão"));
-  return FB.F.setDoc(refDoc(loja, obj.id), obj); };
+  return FB.F.setDoc(refDoc(loja, obj.id), loja === "obras" ? Object.assign({}, obj, MUDOU()) : obj); };
 const apagar = (loja, id) => { if(!podeEscrever()) return Promise.reject(new Error("sem permissão"));
-  return FB.F.deleteDoc(refDoc(loja, id)); };
+  return loja === "obras" ? apagarObra(id) : FB.F.deleteDoc(refDoc(loja, id)); };
 async function todos(loja){ const s = await FB.F.getDocs(refCol(loja)); return s.docs.map(d=>d.data()); }
-async function limpar(loja){ const s = await FB.F.getDocs(refCol(loja)); await Promise.all(s.docs.map(d=>FB.F.deleteDoc(d.ref))); }
+async function limpar(loja){ const s = await FB.F.getDocs(refCol(loja)); await Promise.all(s.docs.map(d=>FB.F.deleteDoc(d.ref)));
+  if(loja === "obras") await FB.F.setDoc(refApagados(), {tudoEm:FB.F.serverTimestamp(), ids:{}}); }
 
 const S = { obras:[], alunos:[], emprestimos:[], pedidos:[],
   cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", categoriasExtras:[], geminiModelo:"gemini-3.5-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
@@ -860,6 +861,7 @@ async function mudarChaves(){
   mudando = false;
 }
 function configChegou(d){
+  CFG_OK = true;
   S.cfg = Object.assign(S.cfg, d);
   if(!ehAluno()) NA_CONFIG = soChaves(d);
   sanearCfg(); pedirDesenho();
@@ -868,7 +870,9 @@ function configChegou(d){
 
 /* Salva os ajustes sem tocar no contador de registros: antes, qualquer ajuste salvo
    num aparelho desatualizado fazia a numeração voltar. */
+let CFG_OK = false;   // sem ter lido a configuração, gravar apagaria o nome da escola, a logo e os gêneros
 const salvarCfg = comNumero => {
+  if(!CFG_OK){ avisar("Ainda sem conexão com o banco. Nada foi alterado.", "erro"); return Promise.reject(new Error("configuração não carregada")); }
   const d = Object.assign({}, S.cfg);
   if(!comNumero) delete d.proxReg;
   delete d.juntadosPor;
@@ -918,27 +922,180 @@ function pedirDesenho(){
   }, 200);
 }
 
+/* ---------- Cópia do acervo no aparelho ----------
+   A nuvem é quem manda. O aparelho guarda uma cópia só para não baixar milhares de
+   livros a cada abertura: ao abrir, pede apenas o que mudou depois da última vez.
+   Todo livro gravado leva "mudouEm", a hora do servidor. Os apagados ficam anotados em
+   config/apagados, para sumirem também dos outros aparelhos. De tempos em tempos, ou se a
+   quantidade não bater com a da nuvem, a cópia é baixada inteira de novo. */
+const MUDOU = () => ({mudouEm: FB.F.serverTimestamp()});
+const refApagados = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "apagados");
+const marcaApagado = id => ({ids:{[id]: FB.F.serverTimestamp()}});
+const FOLGA = 5*60000, DIA_MS = 864e5;
+const VALIDADE = () => (Date.now() < Date.parse("2027-01-01") ? 3 : 7) * DIA_MS;   // curta no começo, enquanto houver app antigo aberto
+let COPIA = {vez:0, mapa:new Map(), marca:0, meta:null}, bancoLocal = null;
+
+const pedidoIDB = r => new Promise((ok, x) => { r.onsuccess = () => ok(r.result); r.onerror = () => x(r.error); });
+function abrirLocal(){
+  return bancoLocal = bancoLocal || new Promise((ok, x) => {
+    const r = indexedDB.open("maximus-acervo", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("livros"); r.result.createObjectStore("meta"); };
+    r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); bancoLocal = null; }; ok(r.result); };
+    r.onerror = () => { bancoLocal = null; x(r.error); };
+  });
+}
+const faixaLocal = b => IDBKeyRange.bound([b], [b, []]);
+async function lerCopia(b){
+  const t = (await abrirLocal()).transaction(["livros","meta"]);
+  const [meta, livros] = await Promise.all([pedidoIDB(t.objectStore("meta").get(b)), pedidoIDB(t.objectStore("livros").getAll(faixaLocal(b)))]);
+  return meta && livros.length === meta.n ? {meta, livros} : null;   // cópia pela metade não vale
+}
+/* grava as mudanças e a marca numa operação só: ou entra tudo, ou nada */
+async function gravarCopia(b, vez, poe, tira, inteira){
+  try{
+    const t = (await abrirLocal()).transaction(["livros","meta"], "readwrite");
+    if(COPIA.vez !== vez || !COPIA.meta){ t.abort(); return; }
+    const L = t.objectStore("livros"), fim = new Promise((ok, x) => { t.oncomplete = ok; t.onerror = t.onabort = () => x(t.error); });
+    if(inteira) L.delete(faixaLocal(b));
+    poe.forEach(([id, v]) => L.put({id, o:v.o, m:v.m}, [b, id]));
+    tira.forEach(id => L.delete([b, id]));
+    const n = pedidoIDB(L.count(faixaLocal(b)));
+    n.then(q => t.objectStore("meta").put(Object.assign({}, COPIA.meta, {marca:COPIA.marca, n:q}), b)).catch(()=>{});
+    await fim;
+  }catch(e){}
+}
+function doServidor(d){
+  const {mudouEm, ...o} = d.data();
+  return {o, m: d.metadata && d.metadata.hasPendingWrites ? Infinity : mudouEm && mudouEm.toMillis ? mudouEm.toMillis() : 0};
+}
+function mostrarAcervo(){
+  S.obras = [...COPIA.mapa.keys()].sort().map(id => COPIA.mapa.get(id).o);   // lista nova: os índices dependem disso
+  pedirDesenho();
+}
+const maiorMarca = vs => { let m = 0; vs.forEach(v => { if(v.m !== Infinity && v.m > m) m = v.m; }); return m; };
+
+async function baixarAcervo(b, vez){
+  const s = await FB.F.getDocsFromServer(refCol("obras"));
+  if(COPIA.vez !== vez) return;
+  const novo = new Map(s.docs.map(d => [d.id, doServidor(d)])), ate = maiorMarca([...novo.values()]);
+  COPIA.mapa.forEach((v, id) => {   // o que chegou pela escuta enquanto baixava é mais novo
+    const n = novo.get(id);
+    if(n ? v.m > n.m : v.m > ate && !COPIA.sumidos.has(id)) novo.set(id, v);
+  });
+  COPIA.sumidos.forEach((m, id) => { const n = novo.get(id); if(n && n.m < m) novo.delete(id); });
+  COPIA.mapa = novo; COPIA.marca = Math.max(COPIA.marca, ate);
+  COPIA.meta = {completoEm:Date.now(), vale:VALIDADE() + Math.random()*DIA_MS, tudoEm:COPIA.tudoEm, conferidoEm:(COPIA.meta||{}).conferidoEm||0};
+  mostrarAcervo();
+  await gravarCopia(b, vez, [...novo].filter(([,v]) => v.m !== Infinity), [], true);
+}
+function escutarMudancas(b, vez){
+  const F = FB.F, vale = () => COPIA.vez === vez;
+  let conferiu = false;
+  escutas.push(F.onSnapshot(F.query(refCol("obras"), F.where("mudouEm", ">", F.Timestamp.fromMillis(Math.max(0, COPIA.marca - FOLGA)))), s => {
+    if(!vale()) return;
+    const poe = []; let mexeu = false;
+    s.docChanges().forEach(c => {
+      const id = c.doc.id;
+      if(c.type === "removed"){ conferirSumido(b, vez, id); return; }
+      const v = doServidor(c.doc), era = COPIA.mapa.get(id);
+      if(era && era.m === v.m && v.m !== Infinity) return;
+      COPIA.mapa.set(id, v); COPIA.sumidos.delete(id); mexeu = true;
+      if(v.m !== Infinity) poe.push([id, v]);
+    });
+    if(mexeu) mostrarAcervo();
+    if(poe.length){ COPIA.marca = Math.max(COPIA.marca, maiorMarca(poe.map(p=>p[1]))); gravarCopia(b, vez, poe, []); }
+    if(!conferiu && !s.metadata.fromCache){ conferiu = true; setTimeout(() => conferirQuantidade(b, vez), 4000); }
+  }, () => {}));
+  escutas.push(F.onSnapshot(refApagados(), d => {
+    if(!vale() || !d.exists()) return;
+    const {ids = {}, tudoEm} = d.data(), tira = [];
+    Object.keys(ids).forEach(id => {
+      const q = ids[id] && ids[id].toMillis ? ids[id].toMillis() : Infinity, v = COPIA.mapa.get(id);
+      COPIA.sumidos.set(id, q);
+      if(v && (q === Infinity ? v.m !== Infinity : v.m < q)){ COPIA.mapa.delete(id); tira.push(id); }
+    });
+    if(tira.length){ mostrarAcervo(); gravarCopia(b, vez, [], tira); }
+    /* um backup foi restaurado: a cópia inteira deixou de valer */
+    const t = tudoEm && tudoEm.toMillis ? tudoEm.toMillis() : 0;
+    COPIA.tudoEm = t;
+    if(t && COPIA.meta && COPIA.meta.tudoEm !== t && !d.metadata.hasPendingWrites) baixarAcervo(b, vez).catch(()=>{});
+  }, () => {}));
+}
+/* saiu da lista de mudanças: ou foi apagado, ou a gravação foi recusada. Pergunta à nuvem. */
+async function conferirSumido(b, vez, id){
+  try{
+    const d = await FB.F.getDoc(refDoc("obras", id));
+    if(COPIA.vez !== vez) return;
+    if(d.exists()){ const v = doServidor(d); COPIA.mapa.set(id, v); mostrarAcervo(); if(v.m !== Infinity) gravarCopia(b, vez, [[id, v]], []); }
+    else if(COPIA.mapa.delete(id)){ mostrarAcervo(); gravarCopia(b, vez, [], [id]); }
+  }catch(e){}
+}
+async function conferirQuantidade(b, vez){
+  try{
+    if(COPIA.vez !== vez || !COPIA.meta) return;
+    const conta = async () => (await FB.F.getCountFromServer(refCol("obras"))).data().count;
+    const difere = async () => { const n = await conta(); return COPIA.vez === vez && n !== COPIA.mapa.size; };
+    if(!(await difere())) return;
+    await espera(5000);                                   // pode ser alguém cadastrando neste instante
+    if(!(await difere()) || Date.now() - (COPIA.meta.conferidoEm||0) < DIA_MS/2) return;
+    COPIA.meta.conferidoEm = Date.now();
+    await baixarAcervo(b, vez);
+  }catch(e){}
+}
+async function ouvirAcervo(){
+  const b = bid(), vez = ++COPIA.vez;
+  Object.assign(COPIA, {mapa:new Map(), marca:0, meta:null, sumidos:new Map(), tudoEm:0});
+  const c = await lerCopia(b).catch(() => null);
+  if(COPIA.vez !== vez) return;
+  if(c){
+    COPIA.mapa = new Map(c.livros.map(l => [l.id, {o:l.o, m:l.m}]));
+    COPIA.marca = c.meta.marca; COPIA.meta = c.meta; COPIA.tudoEm = c.meta.tudoEm||0;
+    mostrarAcervo(); escutarMudancas(b, vez);
+    if(Date.now() - c.meta.completoEm > c.meta.vale || c.meta.completoEm > Date.now() + DIA_MS) baixarAcervo(b, vez).catch(()=>{});
+    return;
+  }
+  try{
+    /* a data da última restauração vem antes, para não baixar duas vezes */
+    const a = await FB.F.getDoc(refApagados()).catch(() => null), t = a && a.exists() && a.data().tudoEm;
+    if(COPIA.vez !== vez) return;
+    COPIA.tudoEm = t && t.toMillis ? t.toMillis() : 0;
+    await baixarAcervo(b, vez);
+    if(COPIA.vez === vez) escutarMudancas(b, vez);
+  }catch(e){
+    if(COPIA.vez !== vez) return;
+    /* sem internet e sem cópia: volta ao modo antigo, que mostra o que houver e se completa depois */
+    await new Promise((ok, falhou) => escutas.push(FB.F.onSnapshot(refCol("obras"), s => { if(COPIA.vez !== vez) return; S.obras = s.docs.map(d => doServidor(d).o); pedirDesenho(); ok(); }, falhou)));
+  }
+}
+async function apagarObra(id){
+  const b = FB.F.writeBatch(FB.db), velhos = {};
+  COPIA.sumidos && COPIA.sumidos.forEach((m, k) => { if(m < Date.now() - 30*DIA_MS && Object.keys(velhos).length < 200) velhos[k] = FB.F.deleteField(); });
+  b.delete(refDoc("obras", id));
+  b.set(refApagados(), {ids:Object.assign(velhos, marcaApagado(id).ids)}, {merge:true});
+  await b.commit();
+}
+
 function ouvirDados(){
   pararEscutas();
   if(!ehAluno()) ouvirCofre();
   ouvirPerfil();
   const on = FB.F.onSnapshot;
-  const chegou = new Promise((ok, falhou) => {
-    escutas.push(on(refCol("obras"), s => { S.obras = s.docs.map(d=>d.data()); pedirDesenho(); ok(); }, falhou));
-  });
+  const acervo = ouvirAcervo();
+  const primeira = (q, f) => new Promise((ok, x) => escutas.push(on(q, s => { f(s); pedirDesenho(); ok(); }, x)));
   if(ehAluno()){
     escutas.push(on(FB.F.query(refCol("pedidos"), FB.F.where("alunoUid","==",USUARIO.uid)),
       s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
     escutas.push(on(refCfg(), d => { if(d.exists()) configChegou(d.data()); }));
-    return chegou;
+    return acervo;
   }
-  escutas.push(on(refCol("pedidos"), s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
-  escutas.push(on(refCol("alunos"), s => { S.alunos = s.docs.map(d=>d.data()); pedirDesenho(); }));
-  escutas.push(on(refCol("emprestimos"), s => { S.emprestimos = s.docs.map(d=>d.data()); pedirDesenho(); }));
+  const chegou = Promise.all([acervo,
+    primeira(refCol("pedidos"), s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); }),
+    primeira(refCol("alunos"), s => { S.alunos = s.docs.map(d=>d.data()); }),
+    primeira(refCol("emprestimos"), s => { S.emprestimos = s.docs.map(d=>d.data()); })]);
   escutas.push(on(refCfg(), d => { if(d.exists()) configChegou(d.data()); }));
   return chegou;
 }
-function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; pararCofre(); }
+function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; COPIA.vez++; pararCofre(); }
 
 /* A configuração da nuvem é lida por todos os usuários, inclusive alunos.
    A chave do Claude é paga, por isso fica só no aparelho de quem a colocou. */
@@ -957,20 +1114,23 @@ function sanearCfg(){
 }
 
 async function carregarTudo(){
-  const d = await FB.F.getDoc(refCfg());
-  if(d.exists()) S.cfg = Object.assign(S.cfg, d.data());
+  const d = await FB.F.getDoc(refCfg()).catch(() => null);   // sem conexão, segue com a cópia do acervo
+  CFG_OK = !!d;
+  if(d && d.exists()) S.cfg = Object.assign(S.cfg, d.data());
   sanearCfg();
-  if(!d.exists() && daEquipe()) await salvarCfg(true);
-  if(daEquipe()){
-    S.alunos = await todos("alunos");
-    S.emprestimos = await todos("emprestimos");
-    S.pedidos = await todos("pedidos");
-  }
-  /* o acervo vem só pela escuta: antes era baixado inteiro duas vezes a cada abertura */
+  if(d && !d.exists() && daEquipe()) await salvarCfg(true);
+  /* tudo vem só pela escuta: antes era baixado duas vezes a cada abertura */
   await ouvirDados();
 }
 
 const perfilDe = async u => { const d = await FB.F.getDoc(FB.F.doc(FB.db,"usuarios",u)); return d.exists()?d.data():null; };
+/* sem internet ou sem limite no banco: abre com o último perfil deste usuário neste aparelho.
+   Quem decide o que ele pode ler e gravar continua sendo a regra do servidor. */
+async function perfilOuGuardado(u){
+  const k = "maximus:perfil:" + u;
+  try{ const p = await perfilDe(u); if(p) try{ localStorage.setItem(k, JSON.stringify(p)); }catch(e){} return p; }
+  catch(e){ if(e && e.code === "permission-denied") throw e; let p = null; try{ p = JSON.parse(localStorage.getItem(k)); }catch(x){} if(!p) throw e; return p; }
+}
 
 /* Escolas da rede estadual em Rondonópolis, já disponíveis na tela de criar conta.
    A primeira pessoa que escolher uma delas cria a biblioteca daquela escola;
@@ -1147,7 +1307,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-8";
+const VERSAO = "2026.12.17-9";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1330,7 +1490,7 @@ async function somarExemplares(id, qtd, contrib){
     const o = d.data(), ex = o.exemplares.slice(), num = ex.length ? numeroDe(ex[0].registro) : reg(proximoReg());
     const usados = new Set(ex.map(x=>x.registro));
     for(let i = 0, falta = qtd; falta > 0; i++){ const c = chaveCopia(num, i); if(!usados.has(c)){ ex.push({registro:c}); falta--; } }
-    const muda = {exemplares: ex};
+    const muda = {exemplares: ex, ...MUDOU()};
     if(contrib){
       muda.juntados = (o.juntados||[]).concat(contrib);
       if(contrib.por) tx.set(refCfg(), {juntadosPor:{[contrib.por]: FB.F.increment(1)}}, {merge:true});
@@ -1415,9 +1575,9 @@ async function aplicarNumeracao(plano, fora, progresso){
       outros.forEach(o => { if(o.criadoPor) por[o.criadoPor] = (por[o.criadoPor]||0) + 1; });
       Object.keys(por).forEach(k => { por[k] = F.increment(por[k]); });
       if(Object.keys(por).length) lote.push(b => b.set(refCfg(), {juntadosPor:por}, {merge:true}));
-      outros.forEach(o => lote.push(b => b.delete(refDoc("obras", o.id))));
+      outros.forEach(o => lote.push(b => { b.delete(refDoc("obras", o.id)); b.set(refApagados(), marcaApagado(o.id), {merge:true}); }));
     }
-    lote.push(b => b.update(refDoc("obras", p.id), muda));
+    lote.push(b => b.update(refDoc("obras", p.id), Object.assign(muda, MUDOU())));
     u.obras.forEach(o => {
       (daObra.get(o.id)||[]).forEach(e => { const r = troca.get(o.id+"|"+e.registro); if(r && r !== e.registro) lote.push(b => b.update(refDoc("emprestimos", e.id), {registro:r})); });
       S.pedidos.filter(q=>q.obraId===o.id).forEach(q => {
@@ -1427,7 +1587,7 @@ async function aplicarNumeracao(plano, fora, progresso){
     });
     ops.push(lote);
   });
-  gruposDeNome().certos.filter(g=>fora.has(g.k)).forEach(g => ops.push(g.obras.map(o => b => b.update(refDoc("obras", o.id), {separado:true}))));
+  gruposDeNome().certos.filter(g=>fora.has(g.k)).forEach(g => ops.push(g.obras.map(o => b => b.update(refDoc("obras", o.id), {separado:true, ...MUDOU()}))));
   /* cada livro vai inteiro no mesmo lote: se a internet cair, nenhum fica pela metade */
   let feitos = 0;
   while(feitos < ops.length){
@@ -3694,7 +3854,7 @@ async function guardarCompletos(l, quer){
     /* só conta como procurado se a busca foi completa; senão volta na próxima vez */
     if(!(quer.sinopse && semSinopse(o) && !m.sinopse)) m.buscadoEm = hoje();
     if(!Object.keys(m).length) return;
-    b.update(refDoc("obras", o.id), m); n++;
+    b.update(refDoc("obras", o.id), Object.assign({}, m, MUDOU())); n++;
     if(m.autor || m.sinopse || m.sugestao && r.autor && !r.certo) JOB.ultimos.unshift({id:o.id, autor:m.autor||"", sug:r.autor && !r.certo && semAutor(o) ? r.autor : "", fonte:r.fonte||"", sin:!!m.sinopse});
   });
   JOB.ultimos = JOB.ultimos.slice(0,15);
@@ -4011,6 +4171,10 @@ TELAS.ajustes = () => ehAluno() ? `
     <div class="linhab"><button class="btn mini" data-acao="escolherPlanilha">Escolher planilha</button>
       <button class="btn mini sec" data-acao="modelo">Baixar modelo</button></div>
   </div>
+
+  ${COPIA.meta ? `<div class="cartao"><h2>Cópia do acervo</h2>
+    <p class="rot" style="margin-top:0">O acervo fica na nuvem e é o mesmo para todos. Este aparelho guarda uma cópia e busca só o que muda. Última cópia completa: ${new Date(COPIA.meta.completoEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}.</p>
+    <button class="btn mini sec" data-acao="baixarDeNovo">Baixar tudo de novo</button></div>` : ""}
 
   <div class="cartao"><h2>Backup</h2>
     <p class="rot" style="margin-top:0">Os dados ficam na nuvem, ligados à sua conta. Ainda assim, vale baixar
@@ -4869,10 +5033,10 @@ const ACOES = {
   },
   maisSug: () => { const y = window.scrollY; ctx.qs = (ctx.qs||20) + 30; desenhar(); window.scrollTo(0,y); },
   aceitarAutor: async el => { const o = obra(el.dataset.id), y = window.scrollY; if(!o || !o.sugestao) return;
-    try{ await FB.F.updateDoc(refDoc("obras", o.id), {autor:o.sugestao.autor, fonteAutor:o.sugestao.fonte + ", conferido", sugestao:FB.F.deleteField()}); desenhar(); window.scrollTo(0,y); avisar("Autor guardado."); }
+    try{ await FB.F.updateDoc(refDoc("obras", o.id), {autor:o.sugestao.autor, fonteAutor:o.sugestao.fonte + ", conferido", sugestao:FB.F.deleteField(), ...MUDOU()}); desenhar(); window.scrollTo(0,y); avisar("Autor guardado."); }
     catch(e){ avisar("Não consegui guardar. Confira a internet.", "erro"); } },
   recusarAutor: async el => { const y = window.scrollY;
-    try{ await FB.F.updateDoc(refDoc("obras", el.dataset.id), {sugestao:FB.F.deleteField()}); desenhar(); window.scrollTo(0,y); }catch(e){ avisar("Não consegui guardar. Confira a internet.", "erro"); } },
+    try{ await FB.F.updateDoc(refDoc("obras", el.dataset.id), {sugestao:FB.F.deleteField(), ...MUDOU()}); desenhar(); window.scrollTo(0,y); }catch(e){ avisar("Não consegui guardar. Confira a internet.", "erro"); } },
   verRepetidos: () => ir("relatorios", {tipo:"repetidos"}),
   modoLista: el => {
     try{ localStorage.setItem("maximus:modo", el.dataset.v); }catch(e){}
@@ -4927,6 +5091,12 @@ const ACOES = {
   modelo: () => exportarPlanilha([{Titulo:"O Pequeno Príncipe", Autor:"Antoine de Saint-Exupéry", Editora:"Agir",
     Ano:2015, ISBN:"9788522008731", Edicao:"2a", Categoria:"Infantojuvenil", Paginas:96, Exemplares:3,
     Estante:"03", Prateleira:"02", Secao:"Literatura"}], "modelo-importacao"),
+  baixarDeNovo: async el => {
+    el.disabled = true; el.textContent = "Baixando...";
+    try{ await baixarAcervo(bid(), COPIA.vez); avisar("Acervo atualizado: " + milhar(S.obras.length) + " livros."); }
+    catch(e){ avisar("Não consegui baixar agora. A cópia atual continua valendo.", "erro"); }
+    if(tela === "ajustes") desenhar();
+  },
   copiarRegra: async () => {
     try{ await navigator.clipboard.writeText(REGRA_CHAVES); avisar("Regra copiada. Agora cole no Firebase."); }
     catch(e){ const t = $("#textoRegra"); t.hidden = false; t.focus(); t.select(); avisar("Toque em Copiar no menu do teclado.", "erro"); }
@@ -5465,7 +5635,8 @@ document.addEventListener("change", async e => {
     if(tela === "abrindo") desenhar();
     let perfil = null;
     for(let i=0;i<6 && !perfil;i++){
-      perfil = await perfilDe(user.uid);
+      try{ perfil = await perfilOuGuardado(user.uid); }
+      catch(e){ avisar(e && e.code === "resource-exhausted" ? "O limite grátis de hoje do banco acabou. Tente de novo amanhã." : "Não consegui conectar. Verifique a internet.", "erro"); }
       if(!perfil) await new Promise(r=>setTimeout(r,500));
     }
     if(!perfil){ avisar("Não encontrei seu perfil. Entre em contato pelo WhatsApp.", "erro"); return; }
