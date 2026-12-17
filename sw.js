@@ -3,12 +3,12 @@
    para o aplicativo abrir mesmo com a rede ruim e para as atualizações chegarem
    sem precisar limpar nada no celular. */
 
-const CACHE = "maximus-biblioteca-v26";
+const CACHE = "maximus-biblioteca-v27";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./marca.png", "./escudo-biblioteca-192.png", "./escudo-biblioteca-512.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(a => new Request(a, {cache: "reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
@@ -37,11 +37,14 @@ self.addEventListener("fetch", e => {
   /* Catálogos, IA e capas de outros sites: direto na rede, sem encher o cache. */
   if (url.origin !== self.location.origin) return;
 
-  /* Arquivos do aplicativo: primeiro a rede, cache como reserva. */
+  /* A versão publicada: sempre da internet, nunca guardada. */
+  if (url.pathname.endsWith("/versao.txt")) return;
+
+  /* Arquivos do aplicativo: primeiro a rede, cache como reserva.
+     no-cache: sem isso o navegador devolvia por até 10 minutos a página antiga. */
   e.respondWith(
-    fetch(e.request).then(res => {
-      const copia = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copia));
+    fetch(e.request.url, {cache: "no-cache", credentials: "same-origin"}).then(res => {
+      if (res.ok) { const copia = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); }
       return res;
     }).catch(() => caches.match(e.request).then(r => r || caches.match("./index.html")))
   );

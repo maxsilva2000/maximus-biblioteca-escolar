@@ -939,6 +939,37 @@ async function mudarChaves(){
   }catch(e){}
   mudando = false;
 }
+/* ---------- Atualização sozinha ----------
+   Ao abrir e ao voltar para o aplicativo, compara com a versão publicada. Se a pessoa não estiver no
+   meio de nada, recarrega; se estiver, mostra um botão. */
+let versaoVista = 0;
+const ocupado = () => ["cadastro","novoEmprestimo","etiqueta","vincular","codigo","entrar"].includes(tela) || !!(ctx && (ctx.editando || ctx.salvando || ctx.novo)) || !!stream || JOB.rodando || PACOTES.fazendo || enviandoFila
+  || !!document.querySelector("#app input:focus,#app textarea:focus,#app select:focus") || tela === "ajustes";
+async function procurarVersao(){
+  if(Date.now() - versaoVista < 60000 || !location.protocol.startsWith("http")) return;
+  versaoVista = Date.now();
+  try{
+    const r = await fetch("versao.txt?t=" + Date.now(), {cache:"no-store"});
+    const nova = r.ok ? (await r.text()).trim() : "";
+    if(!/^\d{4}\.\d{2}\.\d{2}-\d+$/.test(nova) || nova === VERSAO) return;
+    let tentou = ""; try{ tentou = sessionStorage.getItem("maximus:atualizou"); }catch(e){}
+    if(!ocupado() && tentou !== nova) return atualizarAgora(nova);
+    if(!$("#barraVersao")){
+      const d = document.createElement("div"); d.id = "barraVersao";
+      d.style.cssText = "position:fixed;left:12px;right:12px;top:12px;z-index:90;display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--topo,#222);color:#fff;border:1px solid var(--ouroTopo,#e8c877);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35)";
+      d.innerHTML = `<span>Tem versão nova do aplicativo.</span><button class="btn mini" style="width:auto;margin:0">Atualizar</button>`;
+      d.lastChild.onclick = () => { if(!["cadastro","novoEmprestimo"].includes(tela) && !ctx.editando || confirm("Atualizar agora? O que você está digitando será perdido.")) atualizarAgora(nova); };
+      document.body.append(d);
+    }
+  }catch(e){}
+}
+async function atualizarAgora(nova){
+  try{ sessionStorage.setItem("maximus:atualizou", nova); }catch(e){}
+  try{ await Promise.all([location.pathname, "index.html"].map(u => fetch(u, {cache:"reload"}))); }catch(e){}
+  location.reload();
+}
+document.addEventListener("visibilitychange", () => { if(!document.hidden) procurarVersao(); });
+setInterval(() => { if(!document.hidden) procurarVersao(); }, 15*60000);
 function configChegou(d){
   CFG_OK = true;
   S.cfg = Object.assign(S.cfg, d);
@@ -1550,7 +1581,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-19";
+const VERSAO = "2026.12.17-20";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -6082,6 +6113,7 @@ document.addEventListener("change", async e => {
     }
   });
 
+  procurarVersao();
   if("serviceWorker" in navigator && location.protocol.startsWith("http")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   }
