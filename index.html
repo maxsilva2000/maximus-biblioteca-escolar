@@ -1404,7 +1404,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-16";
+const VERSAO = "2026.12.17-17";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1577,6 +1577,70 @@ function mesmoAutor(a, b){
 }
 const combinam = (a, b) => mesmoAutor(a.autor, b.autor) && (!chaveIsbn(a.isbn) || !chaveIsbn(b.isbn) || mesmoIsbn(a.isbn, b.isbn));
 const mesmoTitulo = f => { const k = chaveTitulo(f.titulo); return k ? S.obras.find(o => chaveTitulo(o.titulo) === k && combinam(o, f)) : null; };
+
+/* ---------- Sem banco, o cadastro não se perde ----------
+   Quando o limite grátis do dia acaba ou a internet cai, o livro fica guardado neste aparelho
+   e é enviado sozinho depois. O número só é dado no envio, para nunca repetir. */
+let SEM_COTA = false, enviandoFila = false;
+const PASSAGEIRO = ["resource-exhausted","unavailable","deadline-exceeded","demora"];
+const passageiro = e => !!e && PASSAGEIRO.includes(e.code);
+const quandoVolta = () => (new Date().getHours() < 4 ? "hoje" : "amanhã") + ", a partir das 4h da manhã";
+function porque(e, texto){
+  if(e && e.code === "resource-exhausted"){ SEM_COTA = true; return "O limite grátis de hoje do banco de dados acabou. Não é a sua internet. Volta " + quandoVolta() + "."; }
+  if(e && e.code === "permission-denied") return texto.replace(/ (Verifique|Tente)[^.]*\./, "") + " O banco não autorizou.";
+  return texto;
+}
+window.addEventListener("unhandledrejection", ev => { if(ev.reason && ev.reason.code === "resource-exhausted") avisar(porque(ev.reason, ""), "erro"); });
+const demora = (p, ms) => Promise.race([p, new Promise((_, x) => setTimeout(() => x(Object.assign(new Error("demora"), {code:"demora"})), ms))]);
+const chaveFila = () => "maximus:fila:" + bid() + ":" + USUARIO.uid;
+function lerFila(){ if(!USUARIO || !daEquipe()) return []; try{ return JSON.parse(localStorage.getItem(chaveFila())) || []; }catch(e){ return []; } }
+function gravarFila(l){ try{ l.length ? localStorage.setItem(chaveFila(), JSON.stringify(l)) : localStorage.removeItem(chaveFila()); return true; }catch(e){ return false; } }
+const porNaFila = item => gravarFila(lerFila().filter(x => x.id !== item.id).concat(item));
+/* o mesmo item enviado de novo grava sobre ele mesmo: não cria livro em dobro */
+async function enviarItem(item){
+  if(!navigator.onLine) throw Object.assign(new Error("sem internet"), {code:"unavailable"});
+  if(item.somar){ const total = await somarExemplares(item.somar, item.qtd, item.contrib); SEM_COTA = false; return {total}; }
+  if(!item.num) item.num = reg(await demora(reservarRegistros(1), 25000));
+  const nova = Object.assign({}, item.livro, {id:item.id, exemplares:copias(item.num, item.qtd)});
+  await demora(guardar("obras", nova), 25000);
+  SEM_COTA = false; gravarCatalogo(nova);
+  return {nova, num:item.num};
+}
+async function enviarFila(manual){
+  if(enviandoFila || !USUARIO || !lerFila().length) return;
+  enviandoFila = true; pedirDesenho();
+  const onde = chaveFila();
+  const roda = async () => {
+    const nums = []; let erro = null;
+    for(const item of lerFila()){
+      if(!USUARIO || chaveFila() !== onde) return;
+      try{ const r = await enviarItem(item); if(chaveFila() !== onde) return;
+        gravarFila(lerFila().filter(x => x.id !== item.id)); nums.push(r.num || ""); }
+      catch(e){ erro = e;
+        if(chaveFila() !== onde) return;
+        if(!passageiro(e)) item.erro = e.message === "livro removido" ? "O livro que ia receber este exemplar foi removido do acervo." : "O banco recusou este livro.";
+        gravarFila(lerFila().map(x => x.id === item.id ? item : x));
+        if(passageiro(e)) break; }
+    }
+    if(nums.length) avisar(nums.length === 1 ? "1 livro guardado foi enviado para o acervo." : nums.length + " livros guardados foram enviados para o acervo.");
+    else if(erro && manual) avisar(porque(erro, "Ainda não consegui enviar. Verifique a internet."), "erro");
+  };
+  try{ await (navigator.locks ? navigator.locks.request("maximus-fila", {ifAvailable:true}, l => l ? roda() : null) : roda()); }catch(e){}
+  enviandoFila = false; pedirDesenho();
+}
+window.addEventListener("online", () => enviarFila());
+setInterval(() => enviarFila(), 600000);
+function cartaoFila(){
+  const l = lerFila();
+  if(!l.length) return SEM_COTA && daEquipe() ? `<div class="aviso" style="margin-bottom:12px"><b>O limite grátis do banco acabou por hoje.</b> Pode continuar cadastrando: os livros ficam guardados neste aparelho e vão para o acervo ${quandoVolta()}.</div>` : "";
+  return `<div class="cartao"><h2>${l.length === 1 ? "1 livro esperando" : milhar(l.length) + " livros esperando"} envio</h2>
+    <p class="rot" style="margin-top:0">${SEM_COTA ? "O limite grátis do banco acabou por hoje. Volta " + quandoVolta() + ". " : ""}Estão guardados só neste aparelho e vão sozinhos quando você abrir o aplicativo com o banco funcionando. Até lá, não saia da conta, não desinstale e não limpe os dados do navegador.</p>
+    ${l.slice(0,30).map(x => `<div class="num"><div style="min-width:0"><div class="serif" style="font-size:15px">${esc(x.titulo)}</div>
+      <div class="meta">${x.somar ? "Somar " : ""}${x.qtd} ${x.qtd === 1 ? "exemplar" : "exemplares"}${x.erro ? ". " + esc(x.erro) : ""}</div></div>
+      <button class="chip" data-acao="tirarDaFila" data-id="${esc(x.id)}" data-n="${esc(x.titulo)}">Descartar</button></div>`).join("")}
+    ${l.length > 30 ? `<p class="rot">E mais ${l.length - 30}.</p>` : ""}
+    <button class="btn mini" style="margin-top:12px" data-acao="enviarFila" ${enviandoFila ? "disabled" : ""}>${enviandoFila ? "Enviando..." : "Enviar agora"}</button></div>`;
+}
 
 /* soma exemplares a um livro que já existe, sem perder o que outra pessoa somou ao mesmo tempo */
 async function somarExemplares(id, qtd, contrib){
@@ -1787,7 +1851,7 @@ async function salvarCapa(capa, capaUrl){
     if(capa || capaUrl) gravarCatalogo(nova);
     desenhar();
     avisar(capa || capaUrl ? "Capa atualizada." : "Capa removida.");
-  }catch(e){ avisar("Não consegui salvar a capa.", "erro"); }
+  }catch(e){ avisar(porque(e, "Não consegui salvar a capa."), "erro"); }
 }
 
 async function marcarExemplar(registro, emprestado){
@@ -3062,7 +3126,7 @@ TELAS.inicio = () => {
   const pendPed = S.pedidos.filter(p=>p.status==="aguardando").length;
   const camp = campanhaAtiva();
 
-  return avisoIcone() + `
+  return avisoIcone() + cartaoFila() + `
   <!-- avisos urgentes: aparecem acima de tudo -->
   ${SISTEMA.manutencao && ehDev() ? `<div class="aviso erro" style="margin-bottom:10px">Manutenção ativa agora.</div>` : ""}
   ${visitando() ? `<div class="aviso" style="margin-bottom:10px">Vendo <b>${esc(S.cfg.escola||"")}</b> como dev.
@@ -3244,7 +3308,7 @@ TELAS.cadastro = () => {
   const f = ctx.form, prox = proximoReg();
   const campo = (rot,nome,extra="") => `<div class="campo"><label>${rot}</label>
     <input data-campo="${nome}" value="${esc(f[nome])}" ${extra}></div>`;
-  return `
+  return cartaoFila() + `
   <button class="visor" data-acao="capturaAuto">
     <span class="mira4"><i></i><i></i><i></i><i></i><em></em>${ico("camera")}</span>
     <strong>Apontar e catalogar</strong>
@@ -3308,7 +3372,7 @@ TELAS.cadastro = () => {
     <div class="dupla">${campo("Estante","estante",'placeholder="03"')}${campo("Prateleira","prateleira",'placeholder="02"')}</div>
     ${campo("Seção","secao",'placeholder="Literatura"')}
     <div class="campo"><label>Quantidade de exemplares</label><input type="number" min="1" max="99" id="qtd" value="${ctx.qtd}"></div>
-    <p class="rot" id="aviReg">Vai receber o registro ${reg(prox)}${ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : ""}.</p>
+    ${SEM_COTA ? `<p class="rot">O número do registro sai quando o livro for enviado.</p>` : `<p class="rot" id="aviReg">Vai receber o registro ${reg(prox)}${ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : ""}.</p>`}
   </div>
   </details>
   <div class="salvarFixo" id="salvarFixo" ${(f.titulo || f.capa || f.capaUrl || ctx.fotos.length || ctx.manual) ? "" : "hidden"}>
@@ -3355,7 +3419,7 @@ DEPOIS.cadastro = () => {
   q.addEventListener("input", () => {
     ctx.qtd = Math.max(1, Math.min(99, inteiro(q.value, 1)));
     const p = proximoReg();
-    $("#aviReg").textContent = "Vai receber " + "o registro " + reg(p) + (ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : "") + ".";
+    if($("#aviReg")) $("#aviReg").textContent = "Vai receber " + "o registro " + reg(p) + (ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : "") + ".";
   });
 };
 
@@ -4742,7 +4806,7 @@ const ACOES = {
     try{ localStorage.setItem("maximus:liberado:" + USUARIO.uid, "1"); }catch(e){}
     await FB.A.updateProfile(FB.auth.currentUser, {photoURL: SELO}).catch(()=>{});
     tela = "abrindo"; desenhar();
-    try{ await carregarTudo(); }catch(e){ avisar("Não consegui carregar os dados. Verifique a internet.", "erro"); }
+    try{ await carregarTudo(); }catch(e){ avisar(porque(e, "Não consegui carregar os dados. Verifique a internet."), "erro"); }
     tela = "inicio"; ctx = {}; desenhar(); window.scrollTo(0,0);
   },
   pedirCodigo: () => window.open(`https://wa.me/${WHATS}?text=` + encodeURIComponent(`Olá! Sou ${USUARIO.nome}, ${USUARIO.cargo} da escola ${USUARIO.escola}. Criei minha conta no Máximus Biblioteca com o e-mail ${USUARIO.email} e preciso do código de acesso.`), "_blank"),
@@ -4940,30 +5004,45 @@ const ACOES = {
     ctx.salvando = true;
     const meuCtx = ctx;
     const codigos = [...new Set([...(f.codigos || []), limparCodigo(f.isbn)].filter(Boolean))];
+    let item = null;
+    const segue = (msg, id) => { const serie = meuCtx.emSerie;
+      if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); } else { id ? ir("obra", {id}) : ir("cadastro"); avisar(msg); } };
     try{
-      const igual = mesmoTitulo(f);
+      const igual = mesmoTitulo(f), k = chaveTitulo(f.titulo);
+      const espera = igual || !k ? null : lerFila().find(x => x.livro && chaveTitulo(x.titulo) === k && combinam(x.livro, f));
       let separado = false;
-      if(igual){
-        if(confirm(`"${igual.titulo}" já está no acervo com o número ${numerosDe(igual)[0]} e ${igual.exemplares.length} exemplar(es).\n\nSomar ${qtd===1?"este":"estes "+qtd} a ele?\n\nOK: soma, com o mesmo número.\nCancelar: cadastra como outro livro, com número novo.`)){
-          const total = await somarExemplares(igual.id, qtd, {por:USUARIO.uid, em:hoje(), n:qtd, planilha:false});
-          const serie = ctx.emSerie, msg = `Somado. "${igual.titulo}" agora tem ${total} exemplares, número ${numerosDe(igual)[0]}.`;
-          if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); } else { ir("obra", {id:igual.id}); avisar(msg); }
+      if(espera){
+        if(confirm(`"${espera.titulo}" já está esperando envio neste aparelho.\n\nSomar ${qtd===1?"este":"estes "+qtd} a ele?\n\nOK: soma, com o mesmo número.\nCancelar: cadastra como outro livro.`)){
+          if(!gravarFila(lerFila().map(x => x.id === espera.id ? Object.assign({}, x, {qtd:x.qtd + qtd}) : x))) throw new Error("sem espaço");
+          segue(`Somado. "${espera.titulo}" vai com ${espera.qtd + qtd} exemplares.`);
           return;
         }
         separado = true;
       }
-      const num = reg(await reservarRegistros(1));
-      const nova = Object.assign({}, f, {id:uid(), criadoEm:hoje(), criadoPor:USUARIO.uid, exemplares:copias(num, qtd), codigos,
-        capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa}, separado ? {separado:true} : {});
-      await guardar("obras", nova);
-      gravarCatalogo(nova);
-      const serie = ctx.emSerie;
-      const msg = `Cadastrado. Registro ${num}${qtd>1 ? ", "+qtd+" exemplares" : ""}.`;
-      if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); }
-      else { ir("obra", {id:nova.id}); avisar(msg); }
-    }catch(e){ avisar("Não consegui salvar. Verifique a internet.", "erro"); }
+      if(igual){
+        if(confirm(`"${igual.titulo}" já está no acervo com o número ${numerosDe(igual)[0]} e ${igual.exemplares.length} exemplar(es).\n\nSomar ${qtd===1?"este":"estes "+qtd} a ele?\n\nOK: soma, com o mesmo número.\nCancelar: cadastra como outro livro, com número novo.`)){
+          item = {id:uid(), somar:igual.id, titulo:igual.titulo, qtd, contrib:{por:USUARIO.uid, em:hoje(), n:qtd, planilha:false}};
+          const r = await enviarItem(item);
+          segue(`Somado. "${igual.titulo}" agora tem ${r.total} exemplares, número ${numerosDe(igual)[0]}.`, igual.id);
+          return;
+        }
+        separado = true;
+      }
+      item = {id:uid(), titulo:f.titulo, qtd, livro:Object.assign({}, f, {criadoEm:hoje(), criadoPor:USUARIO.uid, codigos,
+        capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa}, separado ? {separado:true} : {})};
+      const r = await enviarItem(item);
+      segue(`Cadastrado. Registro ${r.num}${qtd>1 ? ", "+qtd+" exemplares" : ""}.`, r.nova.id);
+    }catch(e){
+      const txt = porque(e, "Não consegui salvar. Verifique a internet.");
+      if(item && passageiro(e) && porNaFila(item)) segue(`Guardado neste aparelho. ${e.code === "resource-exhausted" ? "O limite grátis do banco acabou por hoje. Vai para o acervo " + quandoVolta() + "." : "Sem conexão com o banco. Vai para o acervo quando voltar."}`);
+      else avisar(e && e.message === "sem espaço" || item && passageiro(e) ? "Este aparelho está sem espaço para guardar mais livros. " + txt : txt, "erro");
+    }
     finally{ meuCtx.salvando = false; }
   },
+
+  enviarFila: () => enviarFila(true),
+  tirarDaFila: el => { if(enviandoFila || !confirm(`Descartar "${el.dataset.n}"? Ele ainda não foi para o acervo e será perdido.`)) return;
+    gravarFila(lerFila().filter(x => x.id !== el.dataset.id)); desenhar(); },
 
   /* acervo e ficha */
   cat: el => {
@@ -4984,7 +5063,7 @@ const ACOES = {
     S.cfg.categoriasExtras = (S.cfg.categoriasExtras || []).filter(x => x !== g);
     sincronizarCategorias();
     try{ await salvarCfg(); avisar("Gênero removido da lista."); }
-    catch(e){ avisar("Não consegui salvar. Tente de novo.", "erro"); }
+    catch(e){ avisar(porque(e, "Não consegui salvar. Tente de novo."), "erro"); }
     desenhar();
   },
   periodo: el => { ctx.per = el.dataset.v; desenhar(); },
@@ -5009,7 +5088,7 @@ const ACOES = {
         if(livre){ ir("novoEmprestimo", {registro: livre.registro}); return; }
       }
       ir("obra", {id:o.id});
-    }catch(e){ avisar("Não consegui salvar o vínculo.", "erro"); }
+    }catch(e){ avisar(porque(e, "Não consegui salvar o vínculo."), "erro"); }
   },
   cadastrarDoCodigo: async () => {
     const cod = ctx.codigo;
@@ -5048,7 +5127,7 @@ const ACOES = {
     try{
       const n = await somarExemplares(id, 1);
       desenhar(); avisar("Agora são " + n + " exemplares com o mesmo número.");
-    }catch(e){ avisar("Não consegui acrescentar. Verifique a internet.", "erro"); }
+    }catch(e){ avisar(porque(e, "Não consegui acrescentar. Verifique a internet."), "erro"); }
   },
   capaFotoFicha: () => {
     abrirCaptura(
@@ -5391,14 +5470,14 @@ const ACOES = {
       await FB.F.updateDoc(FB.F.doc(FB.db,"escolas",el.dataset.e), {nome});
       await FB.F.updateDoc(FB.F.doc(FB.db,"bibliotecas",e.bibliotecaId||el.dataset.e), {nome}).catch(()=>{});
       ctx.escolas = await listarEscolas(); desenhar(); avisar("Escola renomeada.");
-    }catch(err){ avisar("Não consegui renomear.", "erro"); }
+    }catch(err){ avisar(porque(err, "Não consegui renomear."), "erro"); }
   },
   excluirEscola: async el => {
     if(!confirm("Excluir esta escola da lista? O acervo dela não é apagado.")) return;
     try{
       await FB.F.deleteDoc(FB.F.doc(FB.db,"escolas",el.dataset.e));
       ctx.escolas = await listarEscolas(); desenhar(); avisar("Escola removida da lista.");
-    }catch(e){ avisar("Não consegui excluir.", "erro"); }
+    }catch(e){ avisar(porque(e, "Não consegui excluir."), "erro"); }
   },
   enviarCodigo: el => window.open("https://wa.me/?text=" + encodeURIComponent(`Código de acesso à biblioteca da escola ${el.dataset.n}: ${codigoDirecao(el.dataset.n)}\n\nEntre em https://${ENDERECO}/ com seu e-mail e sua senha e digite o código. O acesso é só para consulta.`), "_blank"),
   aprovar: el => mudarUsuario(el.dataset.u, {aprovado:true}),
@@ -5413,7 +5492,7 @@ const ACOES = {
       await FB.F.deleteDoc(FB.F.doc(FB.db, "usuarios", el.dataset.u));
       avisar("Cadastro excluído.");
       carregarUsuarios();
-    }catch(e){ avisar("Não consegui excluir. Confira as regras do Firestore.", "erro"); }
+    }catch(e){ avisar(porque(e, "Não consegui excluir. Confira as regras do Firestore."), "erro"); }
   },
 
   /* aluno */
@@ -5428,11 +5507,11 @@ const ACOES = {
     try{
       await FB.F.setDoc(refDoc("pedidos", p.id), p);
       avisar("Pedido enviado. Retire na biblioteca quando for aprovado.");
-    }catch(e){ avisar("Não consegui enviar o pedido.", "erro"); }
+    }catch(e){ avisar(porque(e, "Não consegui enviar o pedido."), "erro"); }
   },
   cancelarPedido: async el => {
     try{ await FB.F.deleteDoc(refDoc("pedidos", el.dataset.p)); avisar("Pedido cancelado."); }
-    catch(e){ avisar("Não consegui cancelar.", "erro"); }
+    catch(e){ avisar(porque(e, "Não consegui cancelar."), "erro"); }
   },
 
   /* equipe */
@@ -5500,7 +5579,7 @@ async function salvarSistema(dados){
     await FB.F.setDoc(FB.F.doc(FB.db, "sistema", "estado"),
       Object.assign({}, SISTEMA, dados, {atualizadoEm: new Date().toISOString(), por: USUARIO.uid}));
     return true;
-  }catch(e){ avisar("Não consegui salvar. Confira as regras do Firestore.", "erro"); return false; }
+  }catch(e){ avisar(porque(e, "Não consegui salvar. Confira as regras do Firestore."), "erro"); return false; }
 }
 
 async function carregarPanorama(){
@@ -5572,7 +5651,7 @@ async function mudarUsuario(u, campos){
     await FB.F.updateDoc(FB.F.doc(FB.db,"usuarios",u), campos);
     avisar("Usuário atualizado.");
     carregarUsuarios();
-  }catch(e){ avisar("Não consegui atualizar. Confira suas permissões.", "erro"); }
+  }catch(e){ avisar(porque(e, "Não consegui atualizar. Confira suas permissões."), "erro"); }
 }
 
 /* ---------- arquivos ---------- */
@@ -5834,9 +5913,10 @@ document.addEventListener("change", async e => {
     if(!perfil.aprovado){ USUARIO = perfil; tela = "pendente"; desenhar(); USUARIO = perfil; return; }
     USUARIO = perfil;
     if(deDirecao(perfil) && perfil.pedeCodigo && !codigoDado(user, perfil)){ tela = "codigo"; ctx = {}; desenhar(); window.scrollTo(0,0); return; }
-    try{ await carregarTudo(); }catch(e){ avisar("Não consegui carregar os dados. Verifique a internet.", "erro"); }
+    try{ await carregarTudo(); }catch(e){ avisar(porque(e, "Não consegui carregar os dados. Verifique a internet."), "erro"); }
     if(tela==="entrar" || tela==="pendente" || tela==="abrindo"){ tela = ehAluno() ? "catalogo" : "inicio"; window.scrollTo(0,0); }
     desenhar();
+    enviarFila();
     if(ehAdmin()) carregarUsuarios();
     if(ehDev()) carregarPanorama();
     if(!ehDirecao() && !EH_IOS && "Notification" in window && Notification.permission === "default"){
