@@ -636,6 +636,28 @@ button.linhaLivro{cursor:pointer}.linhaLivro:last-child{border-bottom:0}
 
 <div id="toast"><div class="aviso" id="toastTxt"></div></div>
 
+<script>
+/* se o aplicativo não abrir em 20 segundos, mostra o motivo em vez de ficar parado */
+(function(){
+  var erros = [];
+  function anota(m){ if(m && erros.length < 4 && erros.indexOf(m) < 0) erros.push(String(m).slice(0,160)); }
+  window.addEventListener("error", function(e){ anota(e.message || (e.target && (e.target.src || e.target.href) ? "não carregou: " + (e.target.src || e.target.href) : "")); }, true);
+  window.addEventListener("unhandledrejection", function(e){ anota(e.reason && (e.reason.code || e.reason.message) || ""); });
+  setTimeout(function(){
+    if(!(!document.getElementById("app") || !document.getElementById("app").children.length || /Abrindo a biblioteca/.test(document.getElementById("app").textContent))) return;
+    var ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []), d = document.createElement("div");
+    d.style.cssText = "overflow-wrap:anywhere;position:fixed;left:14px;right:14px;bottom:24px;z-index:9999;background:#fff;color:#1b1b1b;border-radius:16px;padding:18px;font:15px/1.45 -apple-system,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+    var b = document.createElement("b"); b.textContent = "O aplicativo está demorando para abrir."; d.appendChild(b);
+    var p = document.createElement("div"); p.style.margin = "6px 0 12px";
+    p.textContent = ios[1] && (+ios[1] < 15 || (+ios[1] === 15 && +ios[2] < 4)) ? "Este aparelho usa o iOS " + ios[1] + "." + ios[2] + ". Atualize para o iOS 15.4 ou mais novo em Ajustes, Geral, Atualização de Software."
+      : "Confira a internet e tente de novo. Se continuar, mande um print desta tela. " + (erros.length ? "Detalhe: " + erros.join(" | ") : "Sem detalhe.") ;
+    d.appendChild(p);
+    var r = document.createElement("button"); r.textContent = "Tentar de novo"; r.style.cssText = "border:0;border-radius:10px;background:#17543F;color:#fff;font:600 15px system-ui,sans-serif;padding:12px 18px"; r.onclick = function(){ location.reload(); }; d.appendChild(r);
+    document.body.appendChild(d);
+    var t = setInterval(function(){ if(!(!document.getElementById("app") || !document.getElementById("app").children.length || /Abrindo a biblioteca/.test(document.getElementById("app").textContent))){ d.remove(); clearInterval(t); } }, 1000);
+  }, 20000);
+})();
+</script>
 <script src="config.js"></script>
 <script>
 /* ================================================================
@@ -762,6 +784,12 @@ function exigeAdmin(){
   return false;
 }
 
+const EH_IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const INSTALADO = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ajudaIphone = () => EH_IOS && !INSTALADO ? `<details class="cartao"><summary style="font-weight:700;font-size:16px;cursor:pointer">Instalar no iPhone ou iPad</summary>
+  <ol style="margin:12px 0 0;padding-left:22px;line-height:1.6"><li>Abra esta página no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b>, o quadrado com a seta para cima.</li>
+  <li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li></ol></details>` : "";
+
 async function iniciarFirebase(){
   const v = "10.12.2";
   const [appMod, authMod, fsMod] = await Promise.all([
@@ -770,10 +798,12 @@ async function iniciarFirebase(){
     import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`)
   ]);
   const app = appMod.initializeApp(window.FIREBASE_CONFIG);
-  const auth = authMod.getAuth(app);
-  await authMod.setPersistence(auth, authMod.browserLocalPersistence).catch(()=>{});
+  /* login só por e-mail e senha: sem carregar a janela de login do Google, que no iPhone
+     segurava a abertura */
+  const auth = authMod.initializeAuth(app, {persistence: authMod.browserLocalPersistence});
   let db;
-  try{ db = fsMod.initializeFirestore(app, {localCache: fsMod.persistentLocalCache({})}); }
+  /* o banco local do Safari às vezes trava; no iPhone basta a nossa cópia do acervo */
+  try{ db = EH_IOS ? fsMod.getFirestore(app) : fsMod.initializeFirestore(app, {localCache: fsMod.persistentLocalCache({})}); }
   catch(e){ db = fsMod.getFirestore(app); }
   FB = {app, auth, A: authMod, db, F: fsMod};
 }
@@ -944,6 +974,7 @@ function abrirLocal(){
     r.onupgradeneeded = () => { r.result.createObjectStore("livros"); r.result.createObjectStore("meta"); };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); bancoLocal = null; }; ok(r.result); };
     r.onerror = () => { bancoLocal = null; x(r.error); };
+    setTimeout(() => x(new Error("banco local não respondeu")), 4000);   // Safari às vezes nunca responde
   });
 }
 const faixaLocal = b => IDBKeyRange.bound([b], [b, []]);
@@ -1047,7 +1078,7 @@ async function conferirQuantidade(b, vez){
 async function ouvirAcervo(){
   const b = bid(), vez = ++COPIA.vez;
   Object.assign(COPIA, {mapa:new Map(), marca:0, meta:null, sumidos:new Map(), tudoEm:0});
-  const c = await lerCopia(b).catch(() => null);
+  const c = await Promise.race([lerCopia(b).catch(() => null), espera(6000).then(() => null)]);
   if(COPIA.vez !== vez) return;
   if(c){
     COPIA.mapa = new Map(c.livros.map(l => [l.id, {o:l.o, m:l.m}]));
@@ -1309,7 +1340,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-12";
+const VERSAO = "2026.12.17-13";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1410,7 +1441,7 @@ function pedirNotificacao(){
 function notificar(titulo, corpo){
   avisar(titulo + ": " + corpo.replace(/\n/g, " "), "ok");
   try{
-    if(podeNotificar()) new Notification(titulo, {body: corpo, icon: "icone-192.png", tag: "maximus-" + Date.now()});
+    if(podeNotificar()) new Notification(titulo, {body: corpo, icon: "escudo-biblioteca-192.png", tag: "maximus-" + Date.now()});
   }catch(e){}
 }
 
@@ -2783,7 +2814,7 @@ TELAS.entrar = () => {
         <button class="btn mini sec" data-acao="recuperar">Esqueci a senha</button>
       </div>`}
     <div id="statusAuth"></div>
-  </div>`;
+  </div>${ajudaIphone()}`;
 };
 
 TELAS.pendente = () => `${blocoMarca()}
@@ -4174,6 +4205,7 @@ TELAS.ajustes = () => ehAluno() ? `
       <button class="btn mini sec" data-acao="modelo">Baixar modelo</button></div>
   </div>
 
+  ${ajudaIphone()}
   ${COPIA.meta ? `<div class="cartao"><h2>Cópia do acervo</h2>
     <p class="rot" style="margin-top:0">O acervo fica na nuvem e é o mesmo para todos. Este aparelho guarda uma cópia e busca só o que muda. Última cópia completa: ${new Date(COPIA.meta.completoEm).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}.</p>
     <button class="btn mini sec" data-acao="baixarDeNovo">Baixar tudo de novo</button></div>` : ""}
@@ -4381,7 +4413,8 @@ async function abrirScanner(cb){
   catch(e){ avisar("Não consegui abrir a câmera. Verifique a permissão do navegador.", "erro"); return; }
   const v = $("#video");
   v.srcObject = stream;
-  v.setAttribute("playsinline", "");
+  v.setAttribute("playsinline", ""); v.muted = true;
+  $("#scanner").style.display = "flex";
   try{ await v.play(); }catch(e){ avisar("Toque na tela para iniciar a câmera."); }
   $("#scanner").style.display = "flex"; lendo = true;
   const det = temLeitorNativo()
@@ -4407,7 +4440,8 @@ async function abrirCaptura(aoFoto, aoCodigo){
 
   const v = $("#video");
   v.srcObject = stream;
-  v.setAttribute("playsinline", "");
+  v.setAttribute("playsinline", ""); v.muted = true;
+  $("#scanner").style.display = "flex";
   try{ await v.play(); }catch(e){ avisar("Toque na tela para iniciar a câmera."); }
   $("#scanner").style.display = "flex";
   $("#mira").className = "mira capa";
@@ -5649,8 +5683,8 @@ document.addEventListener("change", async e => {
     desenhar();
     if(ehAdmin()) carregarUsuarios();
     if(ehDev()) carregarPanorama();
-    if("Notification" in window && Notification.permission === "default"){
-      setTimeout(() => { try{ Notification.requestPermission(); }catch(e){} }, 2500);
+    if(!EH_IOS && "Notification" in window && Notification.permission === "default"){
+      setTimeout(() => { try{ const p = Notification.requestPermission(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }, 2500);
     }
   });
 
