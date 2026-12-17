@@ -586,6 +586,18 @@ button.linhaLivro{cursor:pointer}.linhaLivro:last-child{border-bottom:0}
 #app:has(.folhaBaixo:not([hidden])){z-index:56}
 .livro{display:flex;flex-direction:column;justify-content:flex-start}.livroCapa{width:100%}
 .tile .svg{flex:0 0 48px}
+.etiqueta{min-width:0}.etiqueta svg{max-width:100%}.folha>*{min-width:0}
+.numFicha{display:flex;gap:10px;margin-bottom:8px}.numFicha>div{flex:1;background:var(--card2);border-radius:12px;padding:11px 13px;min-width:0}.numFicha>div:first-child{flex:1.5}
+.numFicha small{display:block;font-size:12.5px;color:var(--soft)}.numFicha b{font-family:var(--serifa);font-size:24px;color:var(--ouro2);overflow-wrap:anywhere}
+.livro small.nGrade{color:var(--ouro2);font-weight:600}
+.regs .qtEx{color:var(--soft)}.regs .velho{text-decoration:line-through;color:var(--soft)}.regs .svg{width:16px;height:16px;align-self:center}
+.antesDepois{display:flex;align-items:center;gap:18px;margin-top:10px}.antesDepois small{display:block;font-size:13.5px;color:var(--softTopo)}.antesDepois b{font-family:var(--serifa);font-size:42px;line-height:1;color:var(--ouroTopo)}.antesDepois .svg{width:30px;height:30px}
+.bloco summary{font-size:17px;line-height:1.25}.bloco summary .svg{flex:0 0 auto}.bloco.duvida summary{border-color:var(--avisoBorda)}.bloco>.cartao{margin-top:-4px}
+.juntar{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--linha);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer}.juntar.on{border-color:var(--ouro2)}
+.juntar input{width:24px;height:24px;flex:0 0 auto;margin:2px 0 0;accent-color:var(--ouro)}.juntar>span{flex:1;min-width:0;display:grid;gap:10px}
+.mini{display:flex;gap:11px;align-items:center;padding:4px 0;min-width:0}.mini>span:last-child{min-width:0}.mini b{display:block;font-family:var(--serifa);font-size:16px;line-height:1.2;overflow-wrap:anywhere}.mini small{display:block;font-size:12.5px;color:var(--soft);margin-top:2px}
+.capa-m{width:40px;height:58px;font-size:7px;padding:3px;border:0}
+.lote{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:10px;font-size:16px}.lote button{width:48px;height:48px;border-radius:13px;border:0;background:var(--ouro2);color:var(--btnTxt);font-size:26px;cursor:pointer}.lote button[disabled]{opacity:.35}
 </style>
 </head>
 <body>
@@ -788,6 +800,7 @@ const refCfg = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "config");
 const salvarCfg = comNumero => {
   const d = Object.assign({}, S.cfg);
   if(!comNumero) delete d.proxReg;
+  delete d.juntadosPor;
   return FB.F.setDoc(refCfg(), d, {merge:true});
 };
 const proximoReg = () => Math.max(inteiro(S.cfg.proxReg, 1), maiorRegistro() + 1);
@@ -1053,7 +1066,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-3";
+const VERSAO = "2026.12.17-4";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1189,6 +1202,161 @@ function avisar(txt, tipo="ok"){
 }
 
 /* ---------- derivados ---------- */
+/* Cada título tem um número só. Os exemplares a mais ganham uma letra interna
+   (00108, 00108-b, 00108-c), que serve para saber qual está com cada aluno e
+   nunca aparece: na tela e na etiqueta é sempre 00108. */
+const numeroDe = r => String(r||"").split("-")[0];
+const numerosDe = o => [...new Set((o.exemplares||[]).map(x => numeroDe(x.registro)))];
+const letraDe = i => { let s = ""; for(i++; i > 0; i = Math.floor((i-1)/26)) s = String.fromCharCode(97 + (i-1)%26) + s; return s; };
+const chaveCopia = (num, i) => i ? num + "-" + letraDe(i) : num;
+const copias = (num, qtd) => Array.from({length:qtd}, (_, i) => ({registro: chaveCopia(num, i)}));
+
+/* quem cadastrou o quê, mesmo depois de juntar fichas do mesmo livro */
+function contribuicoes(o){
+  const j = o.juntados || [];
+  return [{por:o.criadoPor, em:o.criadoEm, planilha:o.origem==="planilha", n:Math.max(0, o.exemplares.length - j.reduce((s,c)=>s+(c.n||0),0))}, ...j];
+}
+
+const palavras = t => semAcento(t).replace(/[^a-z0-9]+/g, " ").trim();
+const chaveTitulo = t => palavras(t).replace(/\b(pnbe|pnld|fnde)( (19|20)\d\d)?\b/g, " ").replace(/\bnova edicao\b/g, " ").replace(/\s+/g, " ").trim();
+function parecida(a, b){
+  if(a === b) return true;
+  if(a.length < 5 || b.length < 5 || Math.abs(a.length-b.length) > 1) return false;
+  if([...a].sort().join("") === [...b].sort().join("")) return true;
+  let i = 0, j = 0, erros = 0;
+  while(i < a.length && j < b.length){
+    if(a[i] === b[j]){ i++; j++; continue; }
+    if(++erros > 1) return false;
+    if(a.length > b.length) i++; else if(b.length > a.length) j++; else { i++; j++; }
+  }
+  return erros + (a.length-i) + (b.length-j) <= 1;
+}
+function mesmoAutor(a, b){
+  const x = palavras(a).split(" ").filter(p=>p.length>2), y = palavras(b).split(" ").filter(p=>p.length>2);
+  if(!x.length || !y.length) return true;
+  const [m, M] = x.length <= y.length ? [x,y] : [y,x];
+  return m.filter(p => M.some(q => parecida(p, q))).length / m.length >= .6;
+}
+const combinam = (a, b) => mesmoAutor(a.autor, b.autor) && (!chaveIsbn(a.isbn) || !chaveIsbn(b.isbn) || mesmoIsbn(a.isbn, b.isbn));
+const mesmoTitulo = f => { const k = chaveTitulo(f.titulo); return k ? S.obras.find(o => chaveTitulo(o.titulo) === k && combinam(o, f)) : null; };
+
+/* soma exemplares a um livro que já existe, sem perder o que outra pessoa somou ao mesmo tempo */
+async function somarExemplares(id, qtd, contrib){
+  const ref = refDoc("obras", id);
+  return FB.F.runTransaction(FB.db, async tx => {
+    const d = await tx.get(ref);
+    if(!d.exists()) throw new Error("livro removido");
+    const o = d.data(), ex = o.exemplares.slice(), num = ex.length ? numeroDe(ex[0].registro) : reg(proximoReg());
+    const usados = new Set(ex.map(x=>x.registro));
+    for(let i = 0, falta = qtd; falta > 0; i++){ const c = chaveCopia(num, i); if(!usados.has(c)){ ex.push({registro:c}); falta--; } }
+    const muda = {exemplares: ex};
+    if(contrib){
+      muda.juntados = (o.juntados||[]).concat(contrib);
+      if(contrib.por) tx.set(refCfg(), {juntadosPor:{[contrib.por]: FB.F.increment(1)}}, {merge:true});
+    }
+    tx.update(ref, muda);
+    return ex.length;
+  });
+}
+
+/* Monta a correção sem gravar nada.
+   certos: mesmo nome, autor e ISBN compatíveis. duvidas: mesmo nome, mas autor ou
+   ISBN diferente, que pode ser outra edição ou outro volume. */
+let cacheGrupos = {de:null};
+function gruposDeNome(){
+  if(cacheGrupos.de === S.obras) return cacheGrupos;
+  const m = new Map();
+  S.obras.forEach(o => { const k = o.separado ? "" : chaveTitulo(o.titulo); if(k){ if(m.has(k)) m.get(k).push(o); else m.set(k,[o]); } });
+  const certos = [], duvidas = [];
+  m.forEach((os, k) => {
+    if(os.length < 2) return;
+    const gs = [];
+    os.forEach(o => { const g = gs.find(g => g.every(p => combinam(p, o))); if(g) g.push(o); else gs.push([o]); });
+    gs.forEach((g,i) => { if(g.length > 1) certos.push({k:k+"#"+i, obras:g}); });
+    if(gs.length > 1) duvidas.push({k, partes:gs, obras:os});
+  });
+  return cacheGrupos = {de:S.obras, certos, duvidas};
+}
+function pendenciasNumero(){
+  const ids = new Set();
+  registrosRepetidos().forEach(([,os]) => os.forEach(o => ids.add(o.id)));
+  S.obras.forEach(o => { if(numerosDe(o).length > 1) ids.add(o.id); });
+  gruposDeNome().certos.forEach(g => g.obras.forEach(o => ids.add(o.id)));
+  return ids.size;
+}
+const riqueza = o => ["autor","editora","ano","isbn","edicao","categoria","paginas","idioma","sinopse","estante"].filter(k=>o[k]).length + (o.capa||o.capaUrl ? 3 : 0);
+function planoNumeracao(fora, dentro){
+  const {certos, duvidas} = gruposDeNome(), dono = new Map(), unidades = [];
+  const une = os => { const ja = [...new Set(os.map(o=>dono.get(o.id)).filter(Boolean))], u = ja[0] || {obras:[]};
+    if(!ja.length) unidades.push(u);
+    ja.slice(1).forEach(v => { v.obras.forEach(o => { dono.set(o.id,u); u.obras.push(o); }); unidades.splice(unidades.indexOf(v),1); });
+    os.forEach(o => { if(!dono.has(o.id)){ dono.set(o.id,u); u.obras.push(o); } }); };
+  certos.forEach(g => { if(!fora.has(g.k)) une(g.obras); });
+  duvidas.forEach(g => { if(dentro.has(g.k)) une(g.obras); });
+  S.obras.forEach(o => { if(!dono.has(o.id)) une([o]); });
+  unidades.forEach(u => {
+    u.obras.sort((a,b) => riqueza(b)-riqueza(a) || (a.id<b.id?-1:1));
+    u.numeros = [...new Set(u.obras.flatMap(numerosDe))].sort();
+    u.comAluno = u.obras.some(o => o.exemplares.some(x => emprestimoAberto(x.registro) && obraDoRegistro(x.registro) === o));
+    u.nasceu = u.obras.map(o => String(o.criadoEm||"9") + o.id).sort()[0];
+  });
+  /* quem fica com o número: primeiro o livro que está com aluno, depois o mais antigo */
+  const tomados = new Set();
+  unidades.sort((a,b) => (b.comAluno-a.comAluno) || (a.nasceu<b.nasceu?-1:1));
+  unidades.forEach(u => { u.num = u.numeros.find(n => !tomados.has(n)) || null; if(u.num) tomados.add(u.num); });
+  const mudam = unidades.filter(u => u.obras.length > 1 || !u.num || u.numeros.length > 1
+    || u.obras[0].exemplares.some((x,i,l) => l.findIndex(y=>y.registro===x.registro) !== i));
+  return {unidades, mudam, juntos:unidades.filter(u=>u.obras.length>1), novos:unidades.filter(u=>!u.num), variosNumeros:unidades.filter(u=>u.obras.length===1 && u.numeros.length>1)};
+}
+
+async function aplicarNumeracao(plano, fora, progresso){
+  const F = FB.F, ops = [], daObra = new Map();
+  let n = plano.novos.length ? await reservarRegistros(plano.novos.length) : 0;
+  plano.novos.forEach(u => { u.num = reg(n++); });
+  S.emprestimos.forEach(e => { const o = obraDoRegistro(e.registro); if(o){ if(daObra.has(o.id)) daObra.get(o.id).push(e); else daObra.set(o.id,[e]); } });
+  plano.mudam.forEach(u => {
+    const p = u.obras[0], ex = [], troca = new Map(), lote = [];
+    u.obras.forEach(o => o.exemplares.forEach(x => {
+      const novo = chaveCopia(u.num, ex.length), era = numeroDe(x.registro), c = Object.assign({}, x, {registro:novo});
+      if(era !== u.num) c.antes = x.antes || era;
+      const k = o.id + "|" + x.registro; if(!troca.has(k)) troca.set(k, novo);
+      ex.push(c);
+    }));
+    const muda = {exemplares: ex, antigos: [...new Set([...u.obras.flatMap(o=>o.antigos||[]), ...u.numeros.filter(z=>z!==u.num)])]};
+    if(u.obras.length > 1){
+      const outros = u.obras.slice(1);
+      ["autor","editora","ano","isbn","edicao","categoria","paginas","idioma","sinopse","estante","prateleira","secao"].forEach(k => {
+        if(!p[k]){ const q = outros.find(o=>o[k]); if(q) muda[k] = q[k]; } });
+      if(!p.capa && !p.capaUrl){ const q = outros.find(o=>o.capa||o.capaUrl); if(q){ muda.capa = q.capa||""; muda.capaUrl = q.capaUrl||""; } }
+      muda.codigos = [...new Set(u.obras.flatMap(o => [...(o.codigos||[]), limparCodigo(o.isbn)]).filter(Boolean))];
+      muda.juntados = (p.juntados||[]).concat(outros.flatMap(o => contribuicoes(o).map((c,i) => Object.assign({por:c.por||"", em:c.em||"", n:c.n, planilha:!!c.planilha}, i ? {} : {titulo:o.titulo||"", isbn:o.isbn||""}))));
+      const por = {};
+      outros.forEach(o => { if(o.criadoPor) por[o.criadoPor] = (por[o.criadoPor]||0) + 1; });
+      Object.keys(por).forEach(k => { por[k] = F.increment(por[k]); });
+      if(Object.keys(por).length) lote.push(b => b.set(refCfg(), {juntadosPor:por}, {merge:true}));
+      outros.forEach(o => lote.push(b => b.delete(refDoc("obras", o.id))));
+    }
+    lote.push(b => b.update(refDoc("obras", p.id), muda));
+    u.obras.forEach(o => {
+      (daObra.get(o.id)||[]).forEach(e => { const r = troca.get(o.id+"|"+e.registro); if(r && r !== e.registro) lote.push(b => b.update(refDoc("emprestimos", e.id), {registro:r})); });
+      S.pedidos.filter(q=>q.obraId===o.id).forEach(q => {
+        const m = {}; if(o !== p) m.obraId = p.id;
+        const r = q.registro && troca.get(o.id+"|"+q.registro); if(r && r !== q.registro) m.registro = r;
+        if(Object.keys(m).length) lote.push(b => b.update(refDoc("pedidos", q.id), m)); });
+    });
+    ops.push(lote);
+  });
+  gruposDeNome().certos.filter(g=>fora.has(g.k)).forEach(g => ops.push(g.obras.map(o => b => b.update(refDoc("obras", o.id), {separado:true}))));
+  /* cada livro vai inteiro no mesmo lote: se a internet cair, nenhum fica pela metade */
+  let feitos = 0;
+  while(feitos < ops.length){
+    const b = F.writeBatch(FB.db); let q = 0, i = feitos;
+    while(i < ops.length && (q === 0 || q + ops[i].length <= 200)){ ops[i].forEach(f => f(b)); q += ops[i].length; i++; }
+    await b.commit(); feitos = i; progresso(feitos, ops.length);
+  }
+  return feitos;
+}
+
 /* índices: com milhares de livros, procurar um por um deixava as telas lentas */
 let idxObras = {de:null, mapa:null, maior:0, repetidos:[]}, idxEmp = {de:null, mapa:null};
 const obraDoRegistro = r => {
@@ -1196,11 +1364,13 @@ const obraDoRegistro = r => {
     const m = new Map(), rep = new Map();
     let maior = 0;
     S.obras.forEach(o => o.exemplares.forEach(x => {
-      maior = Math.max(maior, Number(soDigitos(x.registro)) || 0);
+      const n = numeroDe(x.registro);
+      maior = Math.max(maior, Number(soDigitos(n)) || 0);
       if(!m.has(x.registro)) m.set(x.registro, o);
-      else rep.set(x.registro, (rep.get(x.registro) || [m.get(x.registro)]).concat(o));
+      if(!rep.has(n)) rep.set(n, new Set());
+      rep.get(n).add(o);
     }));
-    idxObras = {de:S.obras, mapa:m, maior, repetidos:[...rep]};
+    idxObras = {de:S.obras, mapa:m, maior, repetidos:[...rep].filter(([,os]) => os.size > 1).map(([n,os]) => [n,[...os]])};
   }
   return idxObras.mapa.get(r);
 };
@@ -1230,13 +1400,14 @@ const mesmoIsbn = (a, b) => {
 function acharExemplar(valor){
   const v = limparCodigo(valor);
   const dig = soDigitos(v);
-  for(const o of S.obras){
-    for(const x of o.exemplares){
-      const r = limparCodigo(x.registro);
-      if(r === v) return {obra:o, registro:x.registro};
-      if(dig && soDigitos(r) === dig) return {obra:o, registro:x.registro};
-      if(dig && Number(soDigitos(r)) === Number(dig)) return {obra:o, registro:x.registro};
-    }
+  const copia = (o, num) => { const l = o.exemplares.filter(x => numeroDe(x.registro) === num);
+    return {obra:o, registro:(l.find(x => statusDe(x.registro) === "disponivel") || l[0]).registro}; };
+  for(const o of S.obras) for(const num of numerosDe(o))
+    if(num === v || (dig && dig.length < 8 && Number(soDigitos(num)) === Number(dig))) return copia(o, num);
+  /* etiqueta antiga, de antes da correção: vale se só um livro usou esse número */
+  if(dig && dig.length < 8){
+    const l = S.obras.filter(o => (o.antigos||[]).some(a => Number(soDigitos(a)) === Number(dig)));
+    if(l.length === 1) return copia(l[0], numerosDe(l[0])[0]);
   }
   if(dig.length >= 8){
     const o = S.obras.find(x => mesmoIsbn(x.isbn, dig)
@@ -2111,11 +2282,12 @@ function svgQR(valor, tam=120){
     q.addData(String(valor));
     q.make();
     const n = q.getModuleCount(), m = 2, total = n + m*2;
+    let d = "";
     let r = `<svg viewBox="0 0 ${total} ${total}" width="${tam}" height="${tam}" shape-rendering="crispEdges">
       <rect width="${total}" height="${total}" fill="#fff"/>`;
     for(let y=0; y<n; y++) for(let x=0; x<n; x++)
-      if(q.isDark(y,x)) r += `<rect x="${x+m}" y="${y+m}" width="1" height="1" fill="#000"/>`;
-    return r + "</svg>";
+      if(q.isDark(y,x)) d += `M${x+m} ${y+m}h1v1h-1z`;
+    return r + `<path d="${d}" fill="#000"/></svg>`;
   }catch(e){ return ""; }
 }
 
@@ -2136,12 +2308,12 @@ const curto = s => { s = String(s||""); return s.length > 34 ? s.slice(0, 32).tr
 const TITULOS = {inicio:()=>curto(S.cfg.escola)||"Máximus", cadastro:()=>"Cadastrar livro", acervo:()=>"Acervo",
   obra:()=>"Ficha do livro", emprestimos:()=>"Empréstimos", novoEmprestimo:()=>"Novo empréstimo", alunos:()=>"Alunos",
   aluno:()=>"Ficha do aluno", relatorios:()=>"Relatórios", ajustes:()=>"Ajustes", etiqueta:()=>"Etiquetas",
-  usuarios:()=>"Usuários", producao:()=>"Livros por pessoa", escolas:()=>"Escolas", abrindo:()=>"Máximus", entrar:()=>"Máximus",
+  usuarios:()=>"Usuários", producao:()=>"Livros por pessoa", numeracao:()=>"Organizar numeração", escolas:()=>"Escolas", abrindo:()=>"Máximus", entrar:()=>"Máximus",
   manutencao:()=>"Máximus",
   vincular:()=>"Vincular código",
   catalogo:()=>curto(S.cfg.escola)||"Catálogo", meuspedidos:()=>"Meus pedidos", pedidos:()=>"Pedidos dos alunos", pendente:()=>"Máximus", semconfig:()=>"Configuração"};
 const VOLTA = {obra:"acervo", aluno:"alunos", cadastro:"inicio", ajustes:"inicio", novoEmprestimo:"emprestimos",
-  etiqueta:"acervo", usuarios:"ajustes", producao:"inicio", escolas:"ajustes", pedidos:"emprestimos", vincular:"emprestimos"};
+  etiqueta:"acervo", usuarios:"ajustes", producao:"inicio", numeracao:"inicio", escolas:"ajustes", pedidos:"emprestimos", vincular:"emprestimos"};
 const ABAS_EQUIPE = [["inicio","inicio","Início"],["acervo","acervo","Acervo"],["cadastro","cadastro","Cadastrar"],
   ["emprestimos","emprestimos","Empréstimos"],["alunos","alunos","Alunos"],["relatorios","relatorios","Relatórios"]];
 const ABAS_ALUNO = [["catalogo","acervo","Catálogo"],["meuspedidos","emprestimos","Meus pedidos"],["ajustes","ajustes","Conta"]];
@@ -2362,12 +2534,14 @@ function producao(periodo){
   const linha = u => { if(!m.has(u)) m.set(u, {uid:u, titulos:0, exemplares:0, planilha:0, ultimo:""}); return m.get(u); };
   USUARIOS.filter(u => u.aprovado && u.papel!=="aluno" && u.bibliotecaId===bid()).forEach(u => linha(u.uid));
   S.obras.forEach(o => {
-    const dia = String(o.criadoEm||"").slice(0,10);
-    if(desde && dia < desde) return;
-    const p = linha(o.criadoPor||"");
-    p.titulos++; p.exemplares += o.exemplares.length;
-    if(o.origem==="planilha") p.planilha++;
-    if(dia > p.ultimo) p.ultimo = dia;
+    contribuicoes(o).forEach(c => {
+      const dia = String(c.em||"").slice(0,10);
+      if(desde && dia < desde) return;
+      const p = linha(c.por||"");
+      p.titulos++; p.exemplares += c.n;
+      if(c.planilha) p.planilha++;
+      if(dia > p.ultimo) p.ultimo = dia;
+    });
   });
   return [...m.values()].map(p => Object.assign(p, pessoa(p.uid)))
     .sort((a,b) => b.titulos-a.titulos || (semAcento(a.nome)<semAcento(b.nome)?-1:1));
@@ -2388,12 +2562,12 @@ TELAS.producao = () => {
   if(!ehDev()) return `<div class="vazio">Esta tela é só do desenvolvedor.</div>`;
   const per = ctx.per || "tudo", lista = producao(per);
   const total = lista.reduce((s,p)=>s+p.titulos,0), ativos = lista.filter(p=>p.titulos && p.uid).length;
-  const cont = {}; S.obras.forEach(o => { const d=String(o.criadoEm||"").slice(0,10); cont[d]=(cont[d]||0)+1; });
+  const cont = {}; S.obras.forEach(o => contribuicoes(o).forEach(c => { const d=String(c.em||"").slice(0,10); cont[d]=(cont[d]||0)+1; }));
   const dias = Array.from({length:14},(_,i)=>somarDias(hoje(), i-13)), pico = Math.max(1, ...dias.map(d=>cont[d]||0));
   return `<div class="chips" style="padding-top:0">${PERIODOS.map(([v,n]) =>
       `<button class="chip ${per===v?"on":""}" data-acao="periodo" data-v="${v}">${n}</button>`).join("")}</div>
     <section class="heroi"><div class="onde">${esc(S.cfg.escola||"")}</div>
-      <div class="total">${milhar(total)}<small>${total===1?"título cadastrado":"títulos cadastrados"}</small></div>
+      <div class="total">${milhar(total)}<small>${total===1?"cadastro feito":"cadastros feitos"}</small></div>
       <div class="legenda" style="margin-top:10px"><span>${ativos===1?"1 pessoa cadastrou":milhar(ativos)+" pessoas cadastraram"} neste período</span></div></section>
     <div class="cartao"><h2>Equipe</h2>
       ${lista.length ? lista.map((p,i)=>linhaPessoa(p,i,lista[0].titulos)).join("") : `<div class="vazio">Nenhum livro neste período.</div>`}
@@ -2402,6 +2576,51 @@ TELAS.producao = () => {
       <div class="dias">${dias.map(d=>{ const n=cont[d]||0; return `<div title="${brDate(d)}: ${n}">${n||""}<i class="${n?"":"zero"}" style="height:${Math.round(n/pico*72)}px"></i></div>`; }).join("")}</div>
       <div class="diasRot"><span>${brDate(dias[0]).slice(0,5)}</span><span>hoje</span></div></div>
     <button class="btn sec" data-acao="exportarProducao">Exportar para Excel</button>`;
+};
+
+TELAS.numeracao = () => {
+  if(!ehAdmin()) return `<div class="vazio">Só o administrador da biblioteca pode organizar a numeração.</div>`;
+  if(ctx.fase === "rodando") return `<section class="heroi"><div class="onde">Corrigindo a numeração</div><div class="total" id="pgNum">${ctx.pg||0}%</div>
+    <div class="faixaAcervo"><i id="pgBar" class="s-disp" style="flex:none;width:${ctx.pg||0}%"></i></div><p style="margin:0">Deixe esta tela aberta até terminar.</p></section>`;
+  const mudaram = S.obras.reduce((s,o)=>s+o.exemplares.filter(x=>x.antes).length,0);
+  if(ctx.fase === "pronto") return `<section class="heroi"><div class="onde">Numeração corrigida</div><div class="total">${milhar(S.obras.length)}<small>títulos</small></div>
+      <p style="margin:10px 0 0">Cada título tem um número só. ${milhar(mudaram)} ${mudaram===1?"exemplar mudou":"exemplares mudaram"} de número.</p></section>
+    ${mudaram?`<button class="rapido" data-acao="verTrocar">${ico("etiqueta")}<div><strong>Etiquetas para trocar</strong><span>Veja a lista e imprima só as que mudaram</span></div></button>`:""}
+    <button class="btn sec" data-acao="aba" data-t="acervo">Ver o acervo</button>`;
+  const {certos, duvidas} = gruposDeNome(), fora = ctx.fora || (ctx.fora = new Set()), dentro = ctx.dentro || (ctx.dentro = new Set());
+  const p = planoNumeracao(fora, dentro), ex = S.obras.reduce((s,o)=>s+o.exemplares.length,0);
+  if(!p.mudam.length && !duvidas.length) return `<div class="cartao"><div class="vazio">${ico("certo")}<p>Tudo certo. Cada título tem um número só e nenhum se repete.</p></div></div>`;
+  const item = (o, extra) => `<span class="mini">${capaHtml(o,"capa-m")}<span><b>${esc(o.titulo)}</b><small>${esc(o.autor||"Autor não informado")}${o.isbn?", ISBN "+esc(o.isbn):""}</small>
+    <small>nº ${numerosDe(o).slice(0,4).join(", ")}${numerosDe(o).length>4?"...":""} · ${o.exemplares.length} ex.${extra||""}</small></span></span>`;
+  const mostra = (id, l, f) => { const q = (ctx["q_"+id]||20); return l.slice(0,q).map(f).join("") + (l.length>q?`<button class="btn mini sec" style="margin-top:10px" data-acao="maisNum" data-v="${id}">Mostrar mais (${milhar(l.length-q)})</button>`:""); };
+  const grupo = (g, ligado, tipo) => `<label class="juntar ${ligado?"on":""}"><input type="checkbox" data-junta="${tipo}" data-k="${esc(g.k)}" ${ligado?"checked":""}><span>${g.obras.map(o=>item(o)).join("")}</span></label>`;
+  const abre = id => ctx["a_"+id] ? "open" : "";
+  return `
+  <section class="heroi"><div class="onde">${esc(S.cfg.escola||"")}</div>
+    <div class="antesDepois"><div><small>Fichas hoje</small><b>${milhar(S.obras.length)}</b></div>${ico("seta")}<div><small>Títulos depois</small><b>${milhar(p.unidades.length)}</b></div></div>
+    <p style="margin:12px 0 0">Os ${milhar(ex)} exemplares continuam todos no acervo. Muda só a forma de numerar: um número por título.</p></section>
+  <details class="manual bloco" data-a="certos" ${abre("certos")}><summary>${ico("acervo")}<span>${milhar(certos.length-fora.size)} livros cadastrados mais de uma vez serão juntados</span>${ico("seta")}</summary>
+    <div class="cartao"><p class="rot" style="margin-top:0">Mesmo nome e mesmo autor. Desmarque se forem livros diferentes.</p>${mostra("certos", certos, g=>grupo(g, !fora.has(g.k), "certo"))||`<p class="rot">Nenhum.</p>`}</div></details>
+  ${duvidas.length?`<details class="manual bloco duvida" data-a="duvidas" ${abre("duvidas")}><summary>${ico("alerta")}<span>${milhar(duvidas.length)} nomes iguais para você conferir</span>${ico("seta")}</summary>
+    <div class="cartao"><p class="rot" style="margin-top:0">O nome é igual, mas o autor ou o ISBN é diferente. Pode ser outra edição ou outro volume. Marque só os que são o mesmo livro.</p>
+    <div class="linhab"><button class="chip" data-acao="marcarDuvidas" data-v="1">Marcar todos</button><button class="chip" data-acao="marcarDuvidas" data-v="">Desmarcar todos</button></div>
+    ${mostra("duvidas", duvidas, g=>grupo(g, dentro.has(g.k), "duvida"))}</div></details>`:""}
+  <details class="manual bloco" data-a="varios" ${abre("varios")}><summary>${ico("etiqueta")}<span>${milhar(p.variosNumeros.length)} títulos passam de vários números para um</span>${ico("seta")}</summary>
+    <div class="cartao">${mostra("varios", p.variosNumeros, u=>item(u.obras[0], u.num?` fica nº ${u.num}`:" ganha número novo"))||`<p class="rot">Nenhum.</p>`}</div></details>
+  <details class="manual bloco" data-a="novos" ${abre("novos")}><summary>${ico("brilho")}<span>${milhar(p.novos.length)} títulos ganham número novo</span>${ico("seta")}</summary>
+    <div class="cartao"><p class="rot" style="margin-top:0">O número deles já era de outro livro. Fica com o número o livro que está com aluno ou, se não houver, o mais antigo.</p>${mostra("novos", p.novos, u=>item(u.obras[0]))||`<p class="rot">Nenhum.</p>`}</div></details>
+  <div class="cartao"><h2>Antes de corrigir</h2>
+    <p class="rot" style="margin-top:0">Peça para a equipe fechar o aplicativo. Depois baixe o backup: é ele que permite voltar atrás.</p>
+    <button class="btn sec" data-acao="backupNumeracao">${ico(ctx.backup?"certo":"baixar")} ${ctx.backup?"Backup baixado":"1. Baixar backup"}</button>
+    <button class="btn" style="margin-top:8px" data-acao="corrigirNumeracao" ${ctx.backup && p.mudam.length?"":"disabled"}>2. Corrigir ${milhar(p.mudam.length)} ${p.mudam.length===1?"título":"títulos"}</button></div>`;
+};
+DEPOIS.numeracao = () => {
+  document.querySelectorAll("details.bloco").forEach(d => d.addEventListener("toggle", () => { ctx["a_"+d.dataset.a] = d.open; }));
+  document.querySelectorAll("[data-junta]").forEach(i => i.addEventListener("change", () => {
+    const s = i.dataset.junta === "certo" ? ctx.fora : ctx.dentro, poe = i.dataset.junta === "certo" ? !i.checked : i.checked;
+    if(poe) s.add(i.dataset.k); else s.delete(i.dataset.k);
+    const y = window.scrollY; desenhar(); window.scrollTo(0, y);
+  }));
 };
 
 TELAS.inicio = () => {
@@ -2432,8 +2651,8 @@ TELAS.inicio = () => {
     <button class="btn mini sec" style="margin:6px 0 0" data-acao="aba" data-t="emprestimos">Ver</button></div>`:""}
   ${pendPed ? `<div class="aviso" style="margin-bottom:10px"><b>${pendPed}</b> pedido(s) de aluno.
     <button class="btn mini sec" style="margin:6px 0 0" data-acao="aba" data-t="pedidos">Ver pedidos</button></div>`:""}
-  ${ehAdmin() && registrosRepetidos().length ? `<button class="alerta" data-acao="verRepetidos">${ico("alerta")}<span><b>${milhar(registrosRepetidos().length)} ${
-    registrosRepetidos().length===1?"número de registro repetido":"números de registro repetidos"}</b>Livros diferentes com a mesma etiqueta. Toque para ver.</span></button>` : ""}
+  ${ehAdmin() && pendenciasNumero() ? `<button class="alerta" data-acao="aba" data-t="numeracao">${ico("alerta")}<span><b>Organizar a numeração</b>${
+    milhar(pendenciasNumero())} títulos com número repetido, mais de um número ou cadastro em dobro. Toque para corrigir.</span></button>` : ""}
   ${camp ? `<div class="faixaData" style="margin-bottom:10px"><span class="emoji">${camp[3]}</span>${esc(camp[4])}</div>` : ""}
 
   <section class="heroi">
@@ -2559,7 +2778,7 @@ TELAS.meuspedidos = () => {
     : lista.map(p=>`<div class="num">
         <div style="min-width:0">
           <div class="serif" style="font-size:15px">${esc(p.titulo)}</div>
-          <div class="reg">Pedido em ${brDate((p.criadoEm||"").slice(0,10))}${p.registro?" · registro "+p.registro:""}</div>
+          <div class="reg">Pedido em ${brDate((p.criadoEm||"").slice(0,10))}${p.registro?" · registro "+numeroDe(p.registro):""}</div>
           ${p.status==="aprovado"?`<div class="meta" style="color:var(--disp)">Disponível para retirada${
             p.prevista?" · devolver até "+brDate(p.prevista):""}</div>`:""}
         </div>
@@ -2665,7 +2884,7 @@ TELAS.cadastro = () => {
     <div class="dupla">${campo("Estante","estante",'placeholder="03"')}${campo("Prateleira","prateleira",'placeholder="02"')}</div>
     ${campo("Seção","secao",'placeholder="Literatura"')}
     <div class="campo"><label>Quantidade de exemplares</label><input type="number" min="1" max="99" id="qtd" value="${ctx.qtd}"></div>
-    <p class="rot" id="aviReg">Vai receber ${ctx.qtd>1 ? "os registros "+reg(prox)+" a "+reg(prox+ctx.qtd-1) : "o registro "+reg(prox)}.</p>
+    <p class="rot" id="aviReg">Vai receber o registro ${reg(prox)}${ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : ""}.</p>
   </div>
   </details>
   <div class="salvarFixo" id="salvarFixo" ${(f.titulo || f.capa || f.capaUrl || ctx.fotos.length || ctx.manual) ? "" : "hidden"}>
@@ -2712,7 +2931,7 @@ DEPOIS.cadastro = () => {
   q.addEventListener("input", () => {
     ctx.qtd = Math.max(1, Math.min(99, inteiro(q.value, 1)));
     const p = proximoReg();
-    $("#aviReg").textContent = "Vai receber " + (ctx.qtd>1 ? "os registros "+reg(p)+" a "+reg(p+ctx.qtd-1) : "o registro "+reg(p)) + ".";
+    $("#aviReg").textContent = "Vai receber " + "o registro " + reg(p) + (ctx.qtd>1 ? ", um só para os "+ctx.qtd+" exemplares" : "") + ".";
   });
 };
 
@@ -2724,7 +2943,7 @@ function listaAcervo(){
   const lista = S.obras.filter(o => {
     if(cat && (o.categoria||"Sem categoria")!==cat) return false;
     if(ctx.sit){ const l = o.exemplares.some(x=>statusDe(x.registro)==="disponivel"); if((ctx.sit==="disp") !== l) return false; }
-    if(ctx.por !== undefined && (o.criadoPor||"") !== ctx.por) return false;
+    if(ctx.por !== undefined && !contribuicoes(o).some(c=>(c.por||"")===ctx.por)) return false;
     if(!q) return true;
     return [o.titulo,o.autor,o.editora,o.categoria,o.isbn,o.secao,o.idioma].some(c=>semAcento(c).includes(q))
       || o.exemplares.some(x=>x.registro.includes(q));
@@ -2747,11 +2966,12 @@ function cartaoLivro(o, modo){
   const n = o.exemplares.length;
   if(modo === "grade") return `<button class="livro" data-acao="abrirObra" data-id="${o.id}">
     <span class="livroCapa">${capaHtml(o,"capa-x")}<em class="sit sit-${s}">${NOME_STATUS[s]}</em>${n>1?`<b>${n}</b>`:""}</span>
-    <strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}</small></button>`;
+    <strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}</small>
+    <small class="nGrade">nº ${numerosDe(o)[0]||""}${n>1?", "+n+" ex.":""}</small></button>`;
   return `<button class="linhaLivro" data-acao="abrirObra" data-id="${o.id}">${capaHtml(o,"capa-l")}
     <span class="info"><strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}${o.ano?", "+esc(o.ano):""}</small>
       <small>${esc(o.categoria||"Sem categoria")}${o.estante?" · estante "+esc(o.estante):""}</small>
-      <small class="rodapeLinha"><em class="sit sit-${s}">${NOME_STATUS[s]}</em>${n===1?"nº "+o.exemplares[0].registro:disp+" de "+n+" disponíveis"}</small></span>${ico("seta")}</button>`;
+      <small class="rodapeLinha"><em class="sit sit-${s}">${NOME_STATUS[s]}</em>${"nº "+numerosDe(o).slice(0,2).join(", ")+(n>1?" · "+disp+" de "+n+" disponíveis":"")}</small></span>${ico("seta")}</button>`;
 }
 
 /* Rolagem contínua: acrescenta os próximos itens no fim, sem refazer a tela. */
@@ -2918,11 +3138,13 @@ TELAS.obra = () => {
         ? `<button class="btn mini sec" data-acao="gerarSinopseFicha">${ico("brilho")} Gerar sinopse com IA</button>`
         : ""}
   </div>
-  <div class="cartao"><h2>Exemplares</h2>
-    ${o.exemplares.map(x=>{
+  <div class="cartao"><div class="numFicha"><div><small>${numerosDe(o).length>1?"Registros":"Registro"}</small><b>${numerosDe(o).slice(0,3).join(", ")}${numerosDe(o).length>3?"...":""}</b></div>
+      <div><small>${o.exemplares.length===1?"Exemplar":"Exemplares"}</small><b>${o.exemplares.length}</b></div>
+      <div><small>Disponíveis</small><b>${o.exemplares.filter(x=>statusDe(x.registro)==="disponivel").length}</b></div></div>
+    ${o.exemplares.map((x,i)=>{
       const s = statusDe(x.registro), e = emprestimoAberto(x.registro), a = e ? alunoPorId(e.alunoId) : null;
       return `<div class="num">
-        <div><div class="reg">Registro ${x.registro}</div>
+        <div><div style="font-weight:600">Exemplar ${i+1}${numerosDe(o).length>1?`, nº ${numeroDe(x.registro)}`:""}</div>
           ${e?`<div class="meta">${esc(a?a.nome:"Aluno removido")} · até ${brDate(e.prevista)}</div>`:""}</div>
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
           <span class="carimbo c-${s}">${NOME_STATUS[s]}</span>
@@ -2943,10 +3165,13 @@ TELAS.obra = () => {
 };
 
 TELAS.etiqueta = () => {
-  const regs = ctx.registros || [];
-  if(!regs.length) return `<div class="vazio">Nenhuma etiqueta para gerar.</div>`;
+  const todas = ctx.registros || [], POR = 60, lotes = Math.ceil(todas.length/POR), lote = Math.min(ctx.lote||0, Math.max(0,lotes-1));
+  const regs = todas.slice(lote*POR, (lote+1)*POR);
+  const barraLote = lotes > 1 ? `<div class="lote naoimprime"><button data-acao="lote" data-v="${lote-1}" ${lote?"":"disabled"} aria-label="Lote anterior">‹</button>
+    <span>Lote <b>${lote+1}</b> de ${lotes}</span><button data-acao="lote" data-v="${lote+1}" ${lote<lotes-1?"":"disabled"} aria-label="Próximo lote">›</button></div>` : "";
+  if(!todas.length) return `<div class="vazio">Nenhuma etiqueta para gerar.</div>`;
   return `
-  <p class="rot naoimprime">${regs.length} etiqueta(s). Imprima em papel adesivo A4 e recorte pelo tracejado.</p>
+  ${barraLote}<p class="rot naoimprime">${milhar(todas.length)} etiqueta(s). Imprima em papel adesivo A4 e recorte pelo tracejado.</p>
   ${typeof qrcode !== "function" ? `<div class="aviso erro naoimprime">O gerador de QR ainda não carregou.
     Confira a internet e recarregue a página antes de imprimir.</div>` : ""}
   <div class="linhab naoimprime">
@@ -2960,11 +3185,11 @@ TELAS.etiqueta = () => {
       <div style="display:flex;align-items:center;justify-content:center;gap:5px">
         ${marcaImg("height:20px;object-fit:contain", true)}
         <div class="esc">${esc(S.cfg.escola)}</div></div>
-      <div class="rg">${r}</div>
+      <div class="rg">${numeroDe(r)}</div>
       <div class="cat">${esc((o.titulo||"").slice(0,34))}</div>
       <div class="cat" style="font-weight:600">${esc(o.categoria||"Sem categoria")}${local?" · "+esc(local):""}</div>
-      ${svgQR(r, 118) || svgBarras(r)}
-      <div class="reg" style="font-size:13px;letter-spacing:.16em;margin-top:3px">${r}</div>
+      ${svgQR(numeroDe(r), 118) || svgBarras(numeroDe(r))}
+      <div class="reg" style="font-size:13px;letter-spacing:.16em;margin-top:3px">${numeroDe(r)}</div>
       <div style="font-size:8.5px;color:#666">Máximus Biblioteca Escolar</div></div>`;
   }).join("")}</div>
   <p class="rot naoimprime">O código impresso é lido pela câmera do próprio aplicativo, no botão Escanear etiqueta.</p>`;
@@ -2994,7 +3219,7 @@ TELAS.emprestimos = () => {
       <div style="flex:1;min-width:0">
         <h3 class="serif">${esc(o?o.titulo:"Livro removido")}</h3>
         <div class="meta">${esc(a?a.nome+" · "+(a.turma||"sem turma"):"Aluno removido")}</div>
-        <div class="reg">Registro ${e.registro} · saída ${brDate(e.emprestimo)}</div>
+        <div class="reg">Registro ${numeroDe(e.registro)} · saída ${brDate(e.emprestimo)}</div>
         <div class="meta" ${atraso?'style="color:var(--atra)"':""}>${e.devolucao ? "Devolvido em "+brDate(e.devolucao)
           : atraso ? "Atrasado há "+Math.abs(diasAte(e.prevista))+" dia(s)" : "Devolver até "+brDate(e.prevista)}</div>
         ${!e.devolucao?`<div class="linhab" style="margin:8px 0 0">
@@ -3007,24 +3232,26 @@ TELAS.emprestimos = () => {
 TELAS.novoEmprestimo = () => {
   if(!ctx.registro){
     const q = semAcento(ctx.q||"");
-    const disp = S.obras.flatMap(o=>o.exemplares.filter(x=>statusDe(x.registro)==="disponivel").map(x=>({o,r:x.registro})))
+    const disp = S.obras.flatMap(o => numerosDe(o).map(num => {
+        const l = o.exemplares.filter(x=>numeroDe(x.registro)===num && statusDe(x.registro)==="disponivel");
+        return l.length ? {o, r:l[0].registro, n:l.length} : null; })).filter(Boolean)
       .filter(c=>!q || semAcento(c.o.titulo).includes(q) || semAcento(c.o.autor).includes(q) || c.r.includes(q));
     return `<div class="cartao"><h2>Qual livro?</h2>
       <input class="busca" id="qLivro" value="${esc(ctx.q||"")}" placeholder="Título, autor ou registro">
-      <div class="linhab" style="margin-top:10px"><button class="btn mini sec" data-acao="scanEmprestimo">📇 Escanear etiqueta</button></div>
+      <div class="linhab" style="margin-top:10px"><button class="btn mini sec" data-acao="scanEmprestimo">${ico("cadastro")} Escanear etiqueta</button></div>
       ${disp.length===0?`<div class="vazio">Nenhum exemplar disponível com esse filtro.</div>`
         : disp.slice(0,40).map(c=>`<button class="item" data-acao="escolherLivro" data-r="${c.r}">
             ${capaHtml(c.o)}
             <span style="flex:1"><span class="serif" style="display:block">${esc(c.o.titulo)}</span>
             <span class="meta" style="display:block">${esc(c.o.autor)}</span>
-            <span class="reg">Registro ${c.r}</span></span></button>`).join("")}</div>`;
+            <span class="reg">Registro ${numeroDe(c.r)}${c.n>1?" · "+c.n+" disponíveis":""}</span></span></button>`).join("")}</div>`;
   }
   const o = obraDoRegistro(ctx.registro);
   const q = semAcento(ctx.qa||"");
   const achados = S.alunos.filter(a=>!q || semAcento(a.nome).includes(q) || semAcento(a.turma).includes(q) || (a.matricula||"").includes(q))
     .sort((a,b)=>semAcento(a.nome)<semAcento(b.nome)?-1:1);
   return `<div class="cartao"><h2>Quem vai levar?</h2>
-    <div class="aviso">${esc(o?o.titulo:"Livro")} · registro ${ctx.registro} · devolução em ${S.cfg.prazo} dias</div>
+    <div class="aviso">${esc(o?o.titulo:"Livro")} · registro ${numeroDe(ctx.registro)} · devolução em ${S.cfg.prazo} dias</div>
     <input class="busca" id="qAluno" value="${esc(ctx.qa||"")}" placeholder="Nome, turma ou matrícula">
     <div style="margin-top:8px">${achados.length===0
       ? `<div class="vazio">Nenhum aluno encontrado.<div style="margin-top:12px"><button class="btn mini" data-acao="aba" data-t="alunos">Cadastrar aluno</button></div></div>`
@@ -3118,21 +3345,21 @@ TELAS.aluno = () => {
 
 const linhasProducao = per => producao(per).map(p=>({Nome:p.nome, Email:p.email, Funcao:p.papel,
   Titulos:p.titulos, Exemplares:p.exemplares, PorPlanilha:p.planilha, UltimoCadastro:brDate(p.ultimo)}));
-const RELS = [["acervo","Lista completa do acervo"],["categoria","Livros por categoria"],["autor","Livros por autor"],
+const RELS = [["acervo","Lista completa do acervo"],["trocar","Etiquetas para trocar"],["categoria","Livros por categoria"],["autor","Livros por autor"],
   ["emprestados","Livros emprestados"],["atrasados","Livros atrasados"],["disponiveis","Livros disponíveis"],
   ["historico","Histórico de empréstimos"],["estante","Acervo por estante"],["quantidade","Quantidade por categoria"],
   ["idioma","Acervo por idioma"],["alunos","Alunos cadastrados"],["pessoas","Livros por pessoa"],["repetidos","Números repetidos"]];
 
 /* guarda de qual livro é a linha sem criar coluna na planilha */
-const marcar = (l, id) => Object.defineProperty(l, "_id", {value:id});
+const marcar = (l, id, r) => Object.defineProperties(l, {_id:{value:id}, _r:{value:r}});
 function linhasRelatorio(tipo){
-  const ex = S.obras.flatMap(o=>o.exemplares.map(x=>marcar({Capa: o.capa || o.capaUrl || "",
-    Registro:x.registro, Titulo:o.titulo, Autor:o.autor,
+  const ex = S.obras.flatMap(o=>o.exemplares.map((x,i)=>marcar({Capa: o.capa || o.capaUrl || "",
+    Registro:numeroDe(x.registro), Exemplar:(i+1)+" de "+o.exemplares.length, Titulo:o.titulo, Autor:o.autor,
     Editora:o.editora, Ano:o.ano, Categoria:o.categoria, Idioma:o.idioma||"", ISBN:o.isbn,
     Estante:o.estante, Prateleira:o.prateleira,
     Secao:o.secao, Status:NOME_STATUS[statusDe(x.registro)]}, o.id)));
   const daEmp = e => { const o=obraDoRegistro(e.registro), a=alunoPorId(e.alunoId);
-    return {Capa: o ? (o.capa || o.capaUrl || "") : "", Registro:e.registro, Titulo:o?o.titulo:"", Aluno:a?a.nome:"", Turma:a?a.turma:"", Matricula:a?a.matricula:"",
+    return {Capa: o ? (o.capa || o.capaUrl || "") : "", Registro:numeroDe(e.registro), Titulo:o?o.titulo:"", Aluno:a?a.nome:"", Turma:a?a.turma:"", Matricula:a?a.matricula:"",
       Emprestimo:brDate(e.emprestimo), Previsao:brDate(e.prevista), Devolucao:e.devolucao?brDate(e.devolucao):"",
       Situacao: e.devolucao?"Devolvido":diasAte(e.prevista)<0?"Atrasado":"Em aberto"}; };
   switch(tipo){
@@ -3149,6 +3376,8 @@ function linhasRelatorio(tipo){
       EmMaos:S.emprestimos.filter(e=>e.alunoId===a.id && !e.devolucao).length,
       TotalEmprestimos:S.emprestimos.filter(e=>e.alunoId===a.id).length}));
     case "pessoas": return ehDev() ? linhasProducao("tudo") : [];
+    case "trocar": return S.obras.flatMap(o=>o.exemplares.filter(x=>x.antes).map(x=>marcar({NumeroNovo:numeroDe(x.registro), NumeroAntigo:x.antes, Titulo:o.titulo, Autor:o.autor, Estante:o.estante||""}, o.id, x.registro)))
+      .sort((a,b)=>a.NumeroNovo<b.NumeroNovo?-1:1);
     case "repetidos": return registrosRepetidos().flatMap(([r,os]) => os.map(o => marcar({Registro:r, Titulo:o.titulo, Autor:o.autor,
       Categoria:o.categoria, Cadastro:brDate(String(o.criadoEm||"").slice(0,10))}, o.id)));
     case "quantidade": { const c={}; S.obras.forEach(o=>{const k=o.categoria||"Sem categoria"; c[k]=(c[k]||0)+o.exemplares.length;});
@@ -3158,7 +3387,7 @@ function linhasRelatorio(tipo){
 }
 
 const ICONE_REL = {acervo:"acervo",categoria:"grade",autor:"pessoa",emprestados:"emprestimos",atrasados:"alerta",disponiveis:"certo",
-  historico:"relogio",estante:"lista",quantidade:"relatorios",idioma:"globo",alunos:"alunos",pessoas:"equipe",repetidos:"alerta"};
+  historico:"relogio",estante:"lista",quantidade:"relatorios",idioma:"globo",alunos:"alunos",pessoas:"equipe",repetidos:"alerta",trocar:"etiqueta"};
 const GRUPO_REL = {categoria:["Categoria","Sem categoria"],autor:["Autor","Autor não informado"],estante:["Estante","Sem estante"],idioma:["Idioma","Idioma não informado"],repetidos:["Registro",""]};
 const nomeRel = t => (RELS.find(r=>r[0]===t)||[,"Relatório"])[1];
 const tipoRel = () => ctx.tipo || "acervo";
@@ -3173,17 +3402,17 @@ function porLivro(linhas){
   return [...m.entries()];
 }
 const linhaRelLivro = ([id, ls]) => { const o = obra(id) || {titulo:ls[0].Titulo, exemplares:[]};
-  const regs = ls.map(l=>l.Registro), livres = ls.filter(l=>!l.Status || l.Status==="Disponível").length;
+  const regs = [...new Set(ls.map(l=>l.Registro))], livres = ls.filter(l=>!l.Status || l.Status==="Disponível").length;
   return `<button class="linhaLivro" data-acao="abrirObra" data-id="${esc(id)}">${capaHtml(o,"capa-l")}
     <span class="info"><strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}</small>
-    <small class="regs">${regs.slice(0,4).map(r=>`<i>${esc(r)}</i>`).join("")}${regs.length>4?`<i>mais ${regs.length-4}</i>`:""}</small>
+    <small class="regs">${regs.slice(0,4).map(r=>`<i>${esc(r)}</i>`).join("")}${regs.length>4?`<i>mais ${regs.length-4}</i>`:""}${ls.length>1?`<i class="qtEx">${ls.length} exemplares</i>`:""}</small>
     ${livres<ls.length?`<small>${livres} de ${ls.length} disponíveis</small>`:""}</span>${ico("seta")}</button>`; };
 
 function pintarRelatorio(){
   const alvo = $("#relCorpo"); if(!alvo) return;
   const tipo = tipoRel(), linhas = linhasFiltradas(), g = GRUPO_REL[tipo];
   $("#relTotal").innerHTML = `${milhar(linhas.length)}<small>${{categoria:"exemplares",autor:"exemplares",estante:"exemplares",idioma:"exemplares",acervo:"exemplares",disponiveis:"exemplares",
-    quantidade:"categorias",alunos:"alunos",pessoas:"pessoas",repetidos:"livros com número repetido"}[tipo]||"empréstimos"}</small>`;
+    quantidade:"categorias",alunos:"alunos",pessoas:"pessoas",repetidos:"livros com número repetido",trocar:"etiquetas"}[tipo]||"empréstimos"}</small>`;
   $("#relBaixar").disabled = !linhas.length;
   if(!linhas.length){
     if(olheiro){ olheiro.disconnect(); olheiro = null; }
@@ -3200,6 +3429,8 @@ function pintarRelatorio(){
     alvo._grupos = m;
     return;
   }
+  if(tipo==="trocar"){ rolagem(alvo, linhas, l => `<button class="linhaLivro" data-acao="abrirObra" data-id="${esc(l._id)}">${capaHtml(obra(l._id),"capa-l")}<span class="info"><strong>${esc(l.Titulo)}</strong>
+    <small>${esc(l.Autor||"Autor não informado")}</small><small class="regs"><i class="velho">${esc(l.NumeroAntigo)}</i>${ico("seta")}<i>${esc(l.NumeroNovo)}</i></small></span></button>`, 40); return; }
   if(tipo==="acervo"||tipo==="disponiveis"){ rolagem(alvo, porLivro(linhas), linhaRelLivro, 30); return; }
   if(tipo==="quantidade"){ const maior = linhas[0].Exemplares;
     rolagem(alvo, linhas, l => `<button class="barraCat" data-acao="abrirCategoria" data-v="${esc(l.Categoria)}"><span>${esc(l.Categoria)}</span><b>${milhar(l.Exemplares)}</b><em><i style="width:${l.Exemplares/maior*100}%"></i></em></button>`, 60); return; }
@@ -3213,10 +3444,13 @@ function pintarRelatorio(){
 
 TELAS.relatorios = () => {
   const tipo = tipoRel();
-  return `<div class="relTipos" id="relTipos">${RELS.filter(r => r[0]==="pessoas" ? ehDev() : r[0]==="repetidos" ? registrosRepetidos().length : true).map(([v,n]) =>
+  return `<div class="relTipos" id="relTipos">${RELS.filter(r => r[0]==="pessoas" ? ehDev() : r[0]==="repetidos" ? registrosRepetidos().length : r[0]==="trocar" ? S.obras.some(o=>o.exemplares.some(x=>x.antes)) : true).map(([v,n]) =>
       `<button class="${tipo===v?"on":""}" data-acao="rel" data-v="${v}">${ico(ICONE_REL[v])}<span>${n}</span></button>`).join("")}</div>
     <section class="heroi relHeroi"><div><div class="onde">${esc(nomeRel(tipo))}</div><div class="total" id="relTotal"></div></div>
       <button class="baixar" id="relBaixar" data-acao="abrirBaixar">${ico("baixar")}<span>Baixar</span></button></section>
+    ${tipo==="trocar" ? `<div class="aviso">O número destes exemplares mudou. Se já havia etiqueta colada, troque pela nova.</div>
+      <button class="btn" style="margin-bottom:12px" data-acao="etiquetasTrocar">${ico("etiqueta")} Imprimir estas etiquetas</button>` : ""}
+    ${tipo==="repetidos" && ehAdmin() ? `<button class="btn" style="margin-bottom:12px" data-acao="aba" data-t="numeracao">Corrigir a numeração</button>` : ""}
     ${tipo==="repetidos" ? `<div class="aviso">O mesmo número foi dado a livros diferentes, provavelmente quando duas pessoas cadastravam ao mesmo tempo. Isso confunde empréstimos e etiquetas. Novos cadastros já não repetem.</div>` : ""}
     <div class="buscaGrande">${ico("busca")}<input id="qRel" type="search" value="${esc(ctx.q||"")}" placeholder="Filtrar este relatório" aria-label="Filtrar este relatório"></div>
     <div id="relCorpo" class="relCorpo"></div><div class="fimLista"></div>
@@ -3244,7 +3478,7 @@ DEPOIS.relatorios = () => {
   }, true);
 };
 
-const CAB = {Titulo:"Título",Matricula:"Matrícula",Secao:"Seção",Emprestimo:"Saída",Previsao:"Previsão",Devolucao:"Devolução",Situacao:"Situação",EmMaos:"Em mãos",TotalEmprestimos:"Total",Funcao:"Função",Titulos:"Títulos",Email:"E-mail",PorPlanilha:"Por planilha",UltimoCadastro:"Último cadastro"};
+const CAB = {NumeroNovo:"Número novo",NumeroAntigo:"Número antigo",Titulo:"Título",Matricula:"Matrícula",Secao:"Seção",Emprestimo:"Saída",Previsao:"Previsão",Devolucao:"Devolução",Situacao:"Situação",EmMaos:"Em mãos",TotalEmprestimos:"Total",Funcao:"Função",Titulos:"Títulos",Email:"E-mail",PorPlanilha:"Por planilha",UltimoCadastro:"Último cadastro"};
 function imprimirRelatorio(){
   const linhas = linhasFiltradas(); if(!linhas.length) return;
   const fora = ["Capa","ISBN","Secao","Prateleira","Idioma"], cols = Object.keys(linhas[0]).filter(c => !fora.includes(c));
@@ -3372,7 +3606,7 @@ TELAS.ajustes = () => ehAluno() ? `
   </div>` : ""}
 
   <div class="cartao"><h2>Importar acervo já catalogado</h2>
-    <p class="rot" style="margin-top:0">Cada linha da planilha vira um título. A coluna Exemplares define quantos registros são gerados.</p>
+    <p class="rot" style="margin-top:0">Cada linha da planilha vira um título. A coluna Exemplares diz quantos há. Todos ficam com o mesmo número.</p>
     <input type="file" accept=".xlsx,.xls,.csv" id="arqPlanilha" hidden>
     <div class="linhab"><button class="btn mini" data-acao="escolherPlanilha">Escolher planilha</button>
       <button class="btn mini sec" data-acao="modelo">Baixar modelo</button></div>
@@ -3390,6 +3624,7 @@ TELAS.ajustes = () => ehAluno() ? `
     <div class="num"><span class="rot">Versão do aplicativo</span><span class="dir reg">${VERSAO}</span></div>
     <div class="num"><span class="rot">Títulos</span><b>${S.obras.length}</b></div>
     <div class="num"><span class="rot">Exemplares</span><b>${S.obras.reduce((s,o)=>s+o.exemplares.length,0)}</b></div>
+    ${ehAdmin()?`<button class="btn mini sec" style="margin:6px 0" data-acao="aba" data-t="numeracao">Organizar numeração</button>`:""}
     <div class="num"><span class="rot">Próximo registro</span><b>${reg(proximoReg())}</b></div>
     <div class="num"><span class="rot">Leitura de código pela câmera</span>
       <span class="dir">${temLeitorNativo() ? "leitor do próprio navegador" : "leitor alternativo, carregado da internet"}</span></div>
@@ -3521,18 +3756,7 @@ async function codigoDoLeitor(cod){
   if(tela === "emprestimos" || tela === "novoEmprestimo"){
     const a = acharExemplar(cod);
     if(!a){ ir("vincular", {codigo: limparCodigo(cod), depois: "emprestimo"}); return; }
-    const emp = emprestimoAberto(a.registro);
-    if(emp){
-      const al = alunoPorId(emp.alunoId);
-      if(confirm(a.obra.titulo + "\nCom " + (al ? al.nome : "aluno removido") + ".\n\nRegistrar a devolução?")){
-        await guardar("emprestimos", Object.assign({}, emp, {devolucao: hoje()}));
-        await marcarExemplar(a.registro, false);
-        avisar("Devolução registrada: " + a.obra.titulo);
-      }
-      return;
-    }
-    ir("novoEmprestimo", {registro: a.registro});
-    avisar(a.obra.titulo + ". Agora escolha o aluno.");
+    await balcao(a);
     return;
   }
   tratarCodigo(cod);
@@ -3704,6 +3928,19 @@ function fecharScanner(){
   const m = $("#mira"); if(m) m.className = "mira";
   const b = $("#btnManual"); if(b) b.style.display = "none";
   if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+}
+/* Etiqueta lida no balcão. Com um número para vários exemplares, só dá para saber
+   qual aluno devolveu perguntando. */
+async function balcao(a){
+  const num = numeroDe(a.registro), l = a.obra.exemplares.filter(x => numeroDe(x.registro) === num), fora = l.filter(x => emprestimoAberto(x.registro));
+  if(!fora.length){ ir("novoEmprestimo", {registro: a.registro}); avisar(a.obra.titulo + ". Agora escolha o aluno."); return; }
+  if(l.length > 1){ ir("obra", {id:a.obra.id}); avisar(fora.length + " de " + l.length + " exemplares estão com alunos. Escolha abaixo devolver ou emprestar."); return; }
+  const e = emprestimoAberto(a.registro), al = alunoPorId(e.alunoId);
+  if(confirm(`${a.obra.titulo}\nCom ${al ? al.nome : "aluno removido"} desde ${brDate(e.emprestimo)}.\n\nRegistrar a devolução?`)){
+    await guardar("emprestimos", Object.assign({}, e, {devolucao: hoje()}));
+    await marcarExemplar(a.registro, false);
+    avisar("Devolução registrada: " + a.obra.titulo);
+  }
 }
 async function tratarCodigo(valor){
   const achado = acharExemplar(valor);
@@ -3956,15 +4193,24 @@ const ACOES = {
     const meuCtx = ctx;
     const codigos = [...new Set([...(f.codigos || []), limparCodigo(f.isbn)].filter(Boolean))];
     try{
-      const n = await reservarRegistros(qtd);
-      const exemplares = Array.from({length:qtd}, (_, i) => ({registro: reg(n + i)}));
-      const nova = Object.assign({}, f, {id:uid(), criadoEm:hoje(), criadoPor:USUARIO.uid, exemplares, codigos,
-        capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa});
-      const de = reg(n), ate = reg(n + qtd - 1);
+      const igual = mesmoTitulo(f);
+      let separado = false;
+      if(igual){
+        if(confirm(`"${igual.titulo}" já está no acervo com o número ${numerosDe(igual)[0]} e ${igual.exemplares.length} exemplar(es).\n\nSomar ${qtd===1?"este":"estes "+qtd} a ele?\n\nOK: soma, com o mesmo número.\nCancelar: cadastra como outro livro, com número novo.`)){
+          const total = await somarExemplares(igual.id, qtd, {por:USUARIO.uid, em:hoje(), n:qtd, planilha:false});
+          const serie = ctx.emSerie, msg = `Somado. "${igual.titulo}" agora tem ${total} exemplares, número ${numerosDe(igual)[0]}.`;
+          if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); } else { ir("obra", {id:igual.id}); avisar(msg); }
+          return;
+        }
+        separado = true;
+      }
+      const num = reg(await reservarRegistros(1));
+      const nova = Object.assign({}, f, {id:uid(), criadoEm:hoje(), criadoPor:USUARIO.uid, exemplares:copias(num, qtd), codigos,
+        capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa}, separado ? {separado:true} : {});
       await guardar("obras", nova);
       gravarCatalogo(nova);
       const serie = ctx.emSerie;
-      const msg = ctx.qtd>1 ? `Cadastrado. Registros ${de} a ${ate}.` : `Cadastrado. Registro ${de}.`;
+      const msg = `Cadastrado. Registro ${num}${qtd>1 ? ", "+qtd+" exemplares" : ""}.`;
       if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); }
       else { ir("obra", {id:nova.id}); avisar(msg); }
     }catch(e){ avisar("Não consegui salvar. Verifique a internet.", "erro"); }
@@ -4046,12 +4292,10 @@ const ACOES = {
     ir("acervo"); avisar("Livro removido do acervo.");
   },
   maisExemplar: async () => {
-    const o = Object.assign({}, obra(ctx.id));
+    const id = ctx.id;
     try{
-      const r = reg(await reservarRegistros(1));
-      o.exemplares = [...o.exemplares, {registro:r}];
-      await guardar("obras", o);
-      desenhar(); avisar(`Exemplar ${r} acrescentado.`);
+      const n = await somarExemplares(id, 1);
+      desenhar(); avisar("Agora são " + n + " exemplares com o mesmo número.");
     }catch(e){ avisar("Não consegui acrescentar. Verifique a internet.", "erro"); }
   },
   capaFotoFicha: () => {
@@ -4119,20 +4363,7 @@ const ACOES = {
   scanBalcao: () => abrirScanner(async val => {
     const a = acharExemplar(val);
     if(!a){ ir("vincular", {codigo: limparCodigo(val), depois: "emprestimo"}); return; }
-    const o = a.obra;
-    val = a.registro;
-    const e = emprestimoAberto(val);
-    if(e){
-      const a = alunoPorId(e.alunoId);
-      if(confirm(`${o.titulo}\nCom ${a ? a.nome : "aluno removido"} desde ${brDate(e.emprestimo)}.\n\nRegistrar a devolução?`)){
-        await guardar("emprestimos", Object.assign({}, e, {devolucao: hoje()}));
-        await marcarExemplar(val, false);
-        avisar("Devolução registrada: " + o.titulo);
-      }
-      return;
-    }
-    ir("novoEmprestimo", {registro: val});
-    avisar(o.titulo + ". Agora escolha o aluno.");
+    await balcao(a);
   }),
   escolherLivro: el => { ctx.registro = el.dataset.r; ctx.qa=""; desenhar(); },
   voltarLivro: () => { if(ctx.registro){ ctx.registro=null; desenhar(); } else ir("emprestimos"); },
@@ -4198,6 +4429,25 @@ const ACOES = {
 
   /* relatórios */
   rel: el => { ctx.tipo = el.dataset.v; ctx.q = ""; ctx.lim = 0; const r = $("#relTipos").scrollLeft; desenhar(); $("#relTipos").scrollLeft = r; animarEntrada(); },
+  lote: el => { ctx.lote = Number(el.dataset.v); desenhar(); window.scrollTo(0,0); },
+  etiquetasTrocar: () => ir("etiqueta", {volta:"relatorios", registros: linhasFiltradas().map(l=>l._r)}),
+  verTrocar: () => ir("relatorios", {tipo:"trocar"}),
+  maisNum: el => { const k = "q_"+el.dataset.v, y = window.scrollY; ctx[k] = (ctx[k]||20) + 40; desenhar(); window.scrollTo(0,y); },
+  marcarDuvidas: el => { ctx.dentro = new Set(el.dataset.v ? gruposDeNome().duvidas.map(g=>g.k) : []); const y = window.scrollY; desenhar(); window.scrollTo(0,y); },
+  backupNumeracao: () => { if(!exigeAdmin()) return; ACOES.backup(); ctx.backup = true; const y = window.scrollY; desenhar(); window.scrollTo(0,y); },
+  corrigirNumeracao: async () => {
+    if(!exigeAdmin() || ctx.fase) return;
+    const c = ctx, p = planoNumeracao(c.fora||new Set(), c.dentro||new Set());
+    if(!confirm(`O arquivo de backup apareceu nos seus downloads?\n\nVou corrigir ${p.mudam.length} títulos e juntar ${p.juntos.length} livros cadastrados mais de uma vez. As fichas em dobro são apagadas depois de somar os exemplares.\n\nContinuar?`)) return;
+    c.fase = "rodando"; c.pg = 0; desenhar(); window.scrollTo(0,0);
+    try{
+      await aplicarNumeracao(p, c.fora||new Set(), (f,t) => { c.pg = Math.round(f/t*100); const a = $("#pgNum"), b = $("#pgBar"); if(a) a.textContent = c.pg + "%"; if(b) b.style.width = c.pg + "%"; });
+      c.fase = "pronto";
+    }catch(e){
+      c.fase = ""; avisar("Parou antes do fim. O que já foi corrigido está salvo. Confira a internet e toque em corrigir de novo.", "erro");
+    }
+    if(ctx === c) desenhar();
+  },
   verRepetidos: () => ir("relatorios", {tipo:"repetidos"}),
   modoLista: el => {
     try{ localStorage.setItem("maximus:modo", el.dataset.v); }catch(e){}
@@ -4246,7 +4496,12 @@ const ACOES = {
     Estante:"03", Prateleira:"02", Secao:"Literatura"}], "modelo-importacao"),
   backup: () => {
     const dados = {versao:2, geradoEm:new Date().toISOString(), cfg:S.cfg, obras:S.obras, alunos:S.alunos, emprestimos:S.emprestimos};
-    baixar(new Blob([JSON.stringify(dados)], {type:"application/json"}), "backup-biblioteca-"+hoje()+".json");
+    const {obras, ...resto} = dados;
+    /* em partes: um texto único com todas as capas não cabe na memória do celular */
+    const partes = [JSON.stringify(resto).slice(0,-1), ',"obras":['];
+    obras.forEach((o,i) => partes.push((i?",":"") + JSON.stringify(o)));
+    partes.push("]}");
+    baixar(new Blob(partes, {type:"application/json"}), "backup-biblioteca-"+hoje()+".json");
     avisar("Backup baixado.");
   },
   restaurar: () => { if(exigeAdmin()) $("#arqBackup").click(); },
@@ -4475,16 +4730,20 @@ async function carregarPanorama(){
 /* Contagem por pessoa na tela de usuários. Da biblioteca aberta, conta na hora;
    das outras escolas, pede só o número ao servidor, sem baixar os livros. */
 let CONTAGENS = {};
-const contagemDe = u => u.bibliotecaId === bid() ? S.obras.filter(o=>o.criadoPor===u.uid).length
+const contagemDe = u => u.bibliotecaId === bid() ? S.obras.reduce((s,o)=>s+contribuicoes(o).filter(c=>c.por===u.uid).length,0)
   : (u.uid in CONTAGENS ? CONTAGENS[u.uid] : null);
 async function contarPorUsuario(){
   if(!ehDev()) return;
   const fora = USUARIOS.filter(u => u.aprovado && u.papel!=="aluno" && u.bibliotecaId && u.bibliotecaId !== bid());
+  const juntos = {};
+  await Promise.all([...new Set(fora.map(u=>u.bibliotecaId))].map(async b => {
+    try{ const d = await FB.F.getDoc(FB.F.doc(FB.db, "bibliotecas", b, "config", "config")); juntos[b] = (d.exists() && d.data().juntadosPor) || {}; }catch(e){}
+  }));
   await Promise.all(fora.map(async u => {
     try{
       const c = await FB.F.getCountFromServer(FB.F.query(
         FB.F.collection(FB.db, "bibliotecas", u.bibliotecaId, "obras"), FB.F.where("criadoPor","==",u.uid)));
-      CONTAGENS[u.uid] = c.data().count;
+      CONTAGENS[u.uid] = c.data().count + (((juntos[u.bibliotecaId]||{})[u.uid])||0);
     }catch(e){}
   }));
   if(tela==="usuarios") desenhar();
@@ -4684,14 +4943,14 @@ document.addEventListener("change", async e => {
       const wb = XLSX.read(buf);
       const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
       const qtdDe = l => { const c = Object.keys(l).find(x=>["exemplares","quantidade","qtd"].includes(semAcento(x))); return Math.max(1, parseInt(c && l[c])||1); };
-      let criadas = 0, n = linhas.length ? await reservarRegistros(linhas.reduce((s,l)=>s+qtdDe(l),0)) : 1;
+      let criadas = 0, n = linhas.length ? await reservarRegistros(linhas.length) : 1;
       for(const l of linhas){
         const pega = (...ks) => { for(const k of ks){ const c = Object.keys(l).find(x=>semAcento(x)===semAcento(k));
           if(c && l[c]!==undefined) return String(l[c]); } return ""; };
         const titulo = pega("Titulo","Título","Nome","Livro");
         if(!titulo) continue;
         const qtd = qtdDe(l);
-        const ex = []; for(let i=0;i<qtd;i++) ex.push({registro: reg(n++)});
+        const ex = copias(reg(n++), qtd);
         await guardar("obras", {id:uid(), titulo, autor:pega("Autor"), editora:pega("Editora"), ano:pega("Ano"),
           isbn:pega("ISBN"), edicao:pega("Edicao","Edição"), categoria:pega("Categoria"), paginas:pega("Paginas","Páginas"),
           sinopse:pega("Sinopse"), capa:"", capaUrl:"", estante:pega("Estante"), prateleira:pega("Prateleira"),
