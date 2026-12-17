@@ -603,6 +603,8 @@ button.linhaLivro{cursor:pointer}.linhaLivro:last-child{border-bottom:0}
 .sugere span:not(.capa){display:block;font-size:16px;font-weight:700;color:var(--ouro2);margin-top:4px}.sugere small{font-size:13px;color:var(--soft);overflow-wrap:anywhere}.sugere a{color:var(--ouro2)}
 .buscaG{width:100%;height:64px;border:0;margin-top:10px;background:#fff;border-radius:12px}.notaIA{font-size:13px;color:var(--soft);margin:6px 0 0}
 .convite{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--linha);background:var(--card);color:var(--texto);border-radius:14px;padding:14px;margin-bottom:12px;font-size:13.5px;line-height:1.4;cursor:pointer}.convite b{display:block;font-size:16px}.convite .svg{width:32px;height:32px;flex:0 0 auto;color:var(--ouro2)}
+.segredo:not(:focus):not(:placeholder-shown){-webkit-text-security:disc}
+.tile.liga.larga{width:100%;margin:0 0 14px;text-align:left}.tile.liga.larga small{display:block;font-weight:400;font-size:12.5px;line-height:1.4;margin-top:3px;color:var(--soft)}
 </style>
 </head>
 <body>
@@ -806,6 +808,7 @@ const salvarCfg = comNumero => {
   const d = Object.assign({}, S.cfg);
   if(!comNumero) delete d.proxReg;
   delete d.juntadosPor;
+  d.apiKey = "";   // chave paga: nunca vai para a nuvem
   return FB.F.setDoc(refCfg(), d, {merge:true});
 };
 const proximoReg = () => Math.max(inteiro(S.cfg.proxReg, 1), maiorRegistro() + 1);
@@ -871,7 +874,13 @@ function ouvirDados(){
 }
 function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; }
 
+/* A configuração da nuvem é lida por todos os usuários, inclusive alunos.
+   A chave do Claude é paga, por isso fica só no aparelho de quem a colocou. */
+const localClaude = () => "maximus:claude:" + (USUARIO ? USUARIO.uid : "");
+function guardarClaude(v){ try{ v ? localStorage.setItem(localClaude(), v) : localStorage.removeItem(localClaude()); }catch(e){} S.cfg.apiKey = v; }
+function lerClaude(){ try{ return localStorage.getItem(localClaude()) || ""; }catch(e){ return ""; } }
 function sanearCfg(){
+  S.cfg.apiKey = ehAluno() ? "" : lerClaude() || S.cfg.apiKey || "";
   if(!Array.isArray(S.cfg.categoriasExtras)) S.cfg.categoriasExtras = [];
   sincronizarCategorias();
   S.cfg.proxReg = inteiro(S.cfg.proxReg, 1);
@@ -1071,7 +1080,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-5";
+const VERSAO = "2026.12.17-6";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1598,7 +1607,7 @@ async function categoriaPorIA(o){
       method: "POST",
       headers: {"Content-Type":"application/json", "x-api-key": S.cfg.apiKey,
         "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"},
-      body: JSON.stringify({model:"claude-sonnet-4-6", max_tokens:20, messages:[{role:"user", content:
+      body: JSON.stringify({model:CLAUDE, max_tokens:1000, messages:[{role:"user", content:
         "Classifique o livro em UMA categoria da lista abaixo e responda somente com o nome dela.\n" +
         "Lista: " + CATEGORIAS.join(", ") + "\nTítulo: " + o.titulo +
         "\nAutor: " + (o.autor||"") + "\nSinopse: " + (o.sinopse||"").slice(0,400)}]})
@@ -1904,9 +1913,33 @@ async function mistralChamar(mensagens, modeloForcado){
   return j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||"";
 }
 
+/* ---------- Claude ---------- */
+const CLAUDE = "claude-haiku-5-5";
+async function claudePedir(content, extra){
+  const key = (S.cfg.apiKey||"").trim();
+  if(!key) throw new Error("sem-chave");
+  const messages = [{role:"user", content}], blocos = [];
+  for(let v = 0; v < 4; v++){
+    const r = await fetch("https://api.anthropic.com/v1/messages", {method:"POST",
+      headers:{"Content-Type":"application/json", "x-api-key":key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify(Object.assign({model:CLAUDE, max_tokens:4000, messages}, extra||{}))});
+    if(!r.ok){
+      const e = await r.json().catch(()=>({})), m = (e.error&&e.error.message) || "status "+r.status;
+      throw new Error(r.status===401 ? "a chave não foi aceita. Confira em Ajustes." : /credit balance/i.test(m) ? "a conta está sem crédito. Coloque crédito em platform.claude.com." : r.status===429||r.status===529 ? "429 "+m : m);
+    }
+    const j = await r.json();
+    blocos.push(...(j.content||[]));
+    if(j.stop_reason !== "pause_turn") break;
+    messages.push({role:"assistant", content:j.content});   // pesquisa longa: continua de onde parou
+  }
+  return blocos;
+}
+const textoClaude = b => b.filter(x=>x.type==="text").map(x=>x.text).join("");
+const claudeChamar = async (prompt, imgs) => textoClaude(await claudePedir([...(imgs||[]).map(data=>({type:"image", source:{type:"base64", media_type:(atob(data.slice(0,8)).startsWith("\x89PNG") ? "image/png" : atob(data.slice(0,16)).startsWith("RIFF") ? "image/webp" : "image/jpeg"), data}})), {type:"text", text:prompt}]));
+
 /* ---------- Roteador: tenta na ordem que tiver chave configurada ---------- */
 const ERRO_SEM_CHAVE = e => e.message === "sem-chave";
-const temIA = () => !!(S.cfg.groqKey || S.cfg.openrouterKey || S.cfg.geminiKey || S.cfg.mistralKey);
+const temIA = () => !!(S.cfg.groqKey || S.cfg.openrouterKey || S.cfg.geminiKey || S.cfg.mistralKey || S.cfg.apiKey);
 
 /* opções do campo Categoria; a última deixa criar um gênero novo na hora */
 function opcoesCategoria(atual){
@@ -1997,6 +2030,7 @@ async function iaSoTexto(prompt){
   if(S.cfg.openrouterKey) try{ return await openrouterChamar([{role:"user",content:prompt}]);    }catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
   if(S.cfg.geminiKey)     try{ return await geminiChamar([{text:prompt}]);                       }catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
   if(S.cfg.mistralKey)    try{ return await mistralChamar([{role:"user",content:prompt}]);       }catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
+  if(S.cfg.apiKey)        try{ return await claudeChamar(prompt);                                  }catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push("Claude: "+e.message); }
   if(!erros.length) throw new Error("Configure uma chave de IA em Ajustes:\n• Groq (console.groq.com)\n• OpenRouter (openrouter.ai)\n• Gemini (aistudio.google.com)\n• Mistral (console.mistral.ai)\nTodas são gratuitas.");
   throw new Error("Todas as IAs falharam:\n"+erros.join("\n"));
 }
@@ -2020,6 +2054,10 @@ async function iaComImagem(prompt, base64Img){
   if(S.cfg.mistralKey){
     try{ return await mistralChamar([{role:"user",content:[{type:"text",text:prompt},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64Img}}]}], "mistral-small-latest"); }
     catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push(e.message); }
+  }
+  if(S.cfg.apiKey){
+    try{ return await claudeChamar(prompt, [base64Img]); }
+    catch(e){ if(!ERRO_SEM_CHAVE(e)) erros.push("Claude: "+e.message); }
   }
   if(!erros.length) throw new Error("Configure uma chave de IA com suporte a imagem em Ajustes.");
   throw new Error("IAs falharam:\n"+erros.join("\n"));
@@ -2244,7 +2282,7 @@ async function identificarPorFoto(imgs, texto){
     headers["anthropic-dangerous-direct-browser-access"] = "true";
   }
   const r = await fetch("https://api.anthropic.com/v1/messages", {method:"POST", headers,
-    body: JSON.stringify({model:"claude-sonnet-4-6", max_tokens:1000, messages:[{role:"user", content}]})});
+    body: JSON.stringify({model:CLAUDE, max_tokens:3000, messages:[{role:"user", content}]})});
   if(!r.ok) throw new Error(r.status===401||r.status===403
     ? "A chave da IA não foi aceita. Confira em Ajustes."
     : "A identificação por foto não respondeu. Use o código de barras ou preencha à mão.");
@@ -3448,7 +3486,8 @@ async function iaLote(prompt, imgs){
     ["gemini", S.cfg.geminiKey, () => geminiChamar([{text:prompt}, ...imgs.map(b => ({inline_data:{mime_type:"image/jpeg", data:b}}))]), 4300],
     ["groq", S.cfg.groqKey && imgs.length <= 3, () => groqChamar(msg, imgs.length ? GROQ_VISAO[0] : undefined), 6500],
     ["openrouter", S.cfg.openrouterKey, () => openrouterChamar(msg), 3500],
-    ["mistral", S.cfg.mistralKey, () => mistralChamar(msg), 2500]];
+    ["mistral", S.cfg.mistralKey, () => mistralChamar(msg), 2500],
+    ["claude", S.cfg.apiKey, () => claudeChamar(prompt, imgs), 1300]];
   for(const [nome, chave, f, pausa] of op){
     const k = nome + (imgs.length ? "-img" : "");
     if(!chave || JOB.fora.has(k)) continue;
@@ -3461,14 +3500,14 @@ async function iaLote(prompt, imgs){
         if(e instanceof SyntaxError) break;
         const limite = /429|quota|rate.?limit|exhaust/i.test(e.message);
         if(limite && t === 0){ JOB.etapa = "Esperando o limite por minuto da IA"; mostrarJob(); await espera(JOB.pausaLimite || 35000); continue; }
-        JOB.fora.add(k); JOB.avisos.add(limite ? "O limite grátis de hoje da IA " + nome + " acabou. Continue amanhã de onde parou." : "A IA " + nome + " não respondeu: " + e.message.slice(0,140));
+        JOB.fora.add(k); JOB.avisos.add(nome === "claude" ? "Claude: " + (limite ? "limite de uso atingido. Tente de novo mais tarde." : e.message.slice(0,160)) : limite ? "O limite grátis de hoje da IA " + nome + " acabou." + (S.cfg.apiKey ? " O Claude assumiu." : " Continue amanhã de onde parou.") : "A IA " + nome + " não respondeu: " + e.message.slice(0,140));
         break;
       }
     }
   }
   return null;
 }
-const iaAcabou = () => temIA() && ![["gemini",S.cfg.geminiKey],["groq",S.cfg.groqKey],["openrouter",S.cfg.openrouterKey],["mistral",S.cfg.mistralKey]].some(([n,k]) => k && !JOB.fora.has(n));
+const iaAcabou = () => temIA() && ![["gemini",S.cfg.geminiKey],["groq",S.cfg.groqKey],["openrouter",S.cfg.openrouterKey],["mistral",S.cfg.mistralKey],["claude",S.cfg.apiKey]].some(([n,k]) => k && !JOB.fora.has(n));
 const listaIA = l => l.map((o,i) => JSON.stringify({i, titulo:o.titulo, autor:semAutor(o) ? "" : o.autor, genero:o.categoria||"", editora:o.editora||"", ...(o._texto ? {referencia:o._texto.slice(0,700)} : {})})).join("\n");
 
 async function lerCapas(l){
@@ -3507,6 +3546,19 @@ async function pesquisarNaWeb(l){
   JOB.fora.add("web");
 }
 
+/* pesquisa na web pelo Claude: só aceita autor com página que apareceu na pesquisa */
+async function claudeNaWeb(l){
+  if(!S.cfg.apiKey || JOB.fora.has("claude-web") || !l.length) return;
+  try{
+    const b = await claudePedir("Pesquise na internet quem escreveu cada livro, em edição brasileira. Faça no máximo uma pesquisa por livro. Termine com uma lista JSON e nada depois dela: [{\"i\":0,\"autor\":\"\",\"url\":\"endereço da página que confirma\"}]. Se nenhuma página confirmar, deixe \"\". Não responda de memória.\n" + listaIA(l.map(x=>x.o)),
+      {tools:[{type:"web_search_20250305", name:"web_search", max_uses:l.length, allowed_callers:["direct"]}]});
+    const pag = new Map(); b.forEach(x => { if(x.type === "web_search_tool_result" && Array.isArray(x.content)) x.content.forEach(w => pag.set(w.url, w.title)); });
+    const t = textoClaude(b), i = t.search(/\[\s*\{/), f = t.lastIndexOf("]");
+    if(i >= 0 && f > i) JSON.parse(t.slice(i, f+1)).forEach(a => { const x = l[a.i];
+      if(x && !x.r.autor && pag.has(a.url) && palavras(a.autor).length > 3) Object.assign(x.r, {autor:nomeLimpo(a.autor), fonte:"pesquisa do Claude", certo:false, links:[{t:String(pag.get(a.url)||a.url).slice(0,60), u:a.url}]}); });
+  }catch(e){ if(e instanceof SyntaxError) return; JOB.fora.add("claude-web"); JOB.avisos.add("Pesquisa do Claude: " + e.message.slice(0,160)); }
+}
+
 async function escrever(l, quer){
   for(let i = 0; i < l.length && !JOB.parar; i += 6){
     const p = l.slice(i, i+6);
@@ -3541,6 +3593,8 @@ async function completarLivros(lista, quer){
           if(capas.length){ passo("Lendo o nome do autor nas capas"); await lerCapas(capas); }
           const nada = falta().filter(x => !x.r.autor);
           if(nada.length && !JOB.fora.has("web")){ passo("Pesquisando no Google"); for(let k = 0; k < nada.length; k += 6) await pesquisarNaWeb(nada.slice(k,k+6)); }
+          const resta = quer.web ? nada.filter(x => !x.r.autor) : [];
+          if(resta.length && S.cfg.apiKey && !JOB.fora.has("claude-web")){ passo("Claude pesquisando na internet"); for(let k = 0; k < resta.length && !JOB.parar; k += 6) await claudeNaWeb(resta.slice(k,k+6)); }
           const texto = l.filter(x => quer.sinopse && semSinopse(x.o) || quer.autor && semAutor(x.o) && !x.r.autor);
           if(texto.length && !JOB.parar){ passo("Escrevendo sinopses"); await escrever(texto, quer); }
         }
@@ -3600,6 +3654,7 @@ TELAS.completar = () => {
     ${temIA() ? "" : `<div class="aviso"><b>Falta uma chave de IA.</b> Sem ela, o app só procura autores nos catálogos: não lê capas nem escreve sinopses. A do Gemini é grátis.
       <button class="btn mini sec" style="margin-top:8px" data-acao="ajustes">Colocar em Ajustes</button></div>`}
     <div class="duo">${[["autor","pessoa","Autor"],["sinopse","pagina","Sinopse"]].map(([k,i,n])=>`<button class="tile liga ${quer[k]?"on":""}" data-acao="querCompletar" data-v="${k}" aria-pressed="${!!quer[k]}">${ico(quer[k]?"certo":i)}<span>${n}</span></button>`).join("")}</div>
+    ${S.cfg.apiKey && quer.autor ? `<button class="tile liga larga ${quer.web?"on":""}" data-acao="querWeb" aria-pressed="${!!quer.web}">${ico(quer.web?"certo":"busca")}<span>Claude pesquisa na internet<small>Só os autores que faltarem. Custa cerca de 1 a 2 centavos de dólar por livro.</small></span></button>` : ""}
     <button class="rapido" data-acao="iniciarCompletar" ${fila.length?"":"disabled"}>${ico("brilho")}<div><strong>${fila.length?`Completar ${milhar(novos.length||fila.length)} ${(novos.length||fila.length)===1?"ficha":"fichas"}`:"Tudo completo"}</strong>
       <span>${novos.length?"Você pode pausar e continuar depois":fila.length?"Tentar de novo as que não foram encontradas":"Nenhuma ficha faltando"}</span></div></button>`}
   ${[...JOB.avisos].map(t=>`<div class="aviso">${esc(t)}</div>`).join("")}
@@ -3841,21 +3896,22 @@ TELAS.ajustes = () => ehAluno() ? `
     A leitura da capa por inteligência artificial precisa de uma chave da API da Anthropic.</p>
     <div class="cartao" style="padding:14px;margin-bottom:0"><h2 style="margin-bottom:12px">Inteligência Artificial</h2>
     <p class="rot" style="margin:0 0 10px">Configure ao menos uma. A IA preenche autor, páginas, edição, sinopse e categoria fotografando a página interna do livro.</p>
-    <div class="campo"><label>🟢 Groq <span style="color:var(--disp);font-size:11px">GRATUITO — recomendado</span></label>
-      <input data-cfg="groqKey" value="${esc(S.cfg.groqKey||'')}" placeholder="gsk_... — grátis em console.groq.com">
+    <div class="campo"><label>🟢 Groq <span style="color:var(--disp);font-size:11px">GRATUITO, recomendado</span></label>
+      <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="groqKey" value="${esc(S.cfg.groqKey||'')}" placeholder="gsk_... grátis em console.groq.com">
     </div>
     <div class="campo"><label>🔵 Google Gemini <span style="color:var(--disp);font-size:11px">GRATUITO</span></label>
-      <input data-cfg="geminiKey" value="${esc(S.cfg.geminiKey||'')}" placeholder="AIza... — grátis em aistudio.google.com">
+      <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="geminiKey" value="${esc(S.cfg.geminiKey||'')}" placeholder="AIza... grátis em aistudio.google.com">
 <div class="rot" style="margin-top:4px">Usa o modelo Flash-Lite. No plano grátis, o Google pode usar os textos e capas enviados para melhorar os produtos dele.</div>
     </div>
     <div class="campo"><label>Google Livros <span style="color:var(--disp);font-size:11px">GRATUITO, opcional</span></label>
-      <input data-cfg="livrosKey" value="${esc(S.cfg.livrosKey||'')}" placeholder="chave da Books API, em console.cloud.google.com">
+      <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="livrosKey" value="${esc(S.cfg.livrosKey||'')}" placeholder="chave da Books API, em console.cloud.google.com">
       <div class="rot" style="margin-top:4px">Melhora muito a busca de autores e capas. Sem ela, o Google costuma recusar as consultas.</div></div>
     <div class="campo"><label>🟣 OpenRouter <span style="color:var(--disp);font-size:11px">GRATUITO</span></label>
-      <input data-cfg="openrouterKey" value="${esc(S.cfg.openrouterKey||'')}" placeholder="sk-or-... — grátis em openrouter.ai">
+      <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="openrouterKey" value="${esc(S.cfg.openrouterKey||'')}" placeholder="sk-or-... grátis em openrouter.ai">
     </div>
-    <div class="campo"><label>Chave Claude (foto da capa — opcional)</label>
-      <input data-cfg="apiKey" value="${esc(S.cfg.apiKey)}" placeholder="sk-ant-..."></div>
+    <div class="campo"><label>🟠 Claude <span style="color:var(--soft);font-size:11px">PAGO, opcional</span></label>
+      <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="apiKey" value="${esc(S.cfg.apiKey)}" placeholder="sk-ant-... em platform.claude.com">
+      <div class="rot" style="margin-top:4px">Entra quando as gratuitas chegam ao limite: lê capas, escreve sinopses e pesquisa autores. A chave fica só neste aparelho.</div></div>
     <button class="btn mini" data-acao="salvarCfg">Salvar chave</button>
   </div>
 
@@ -4720,6 +4776,7 @@ const ACOES = {
     }
     if(ctx === c) desenhar();
   },
+  querWeb: () => { ctx.quer.web = !ctx.quer.web; desenhar(); },
   querCompletar: el => { const q = ctx.quer, k = el.dataset.v; q[k] = !q[k]; if(!q.autor && !q.sinopse) q[k === "autor" ? "sinopse" : "autor"] = true; desenhar(); },
   iniciarCompletar: () => {
     if(!exigeAdmin() || JOB.rodando) return;
@@ -4730,7 +4787,7 @@ const ACOES = {
   completarUma: async el => {
     if(JOB.rodando){ avisar("Já há uma busca em andamento. Espere terminar.", "erro"); return; }
     const id = ctx.id; el.disabled = true; avisar("Procurando autor e sinopse...");
-    await completarLivros([id], {autor:true, sinopse:true});
+    await completarLivros([id], {autor:true, sinopse:true, web:true});
     const o = obra(id); if(o && temSugestao(o)) avisar("Achei um autor provável. Confira na ficha.");
     else if(JOB.avisos.size) avisar([...JOB.avisos][0], "erro");
     else if(!JOB.autores && !JOB.sinopses) avisar("Não encontrei nada confiável para este livro.", "erro");
@@ -4765,6 +4822,7 @@ const ACOES = {
       const k = i.dataset.cfg;
       if(k === "prazo") S.cfg.prazo = inteiro(i.value, 7);
       else if(k === "proxReg"){ numero = inteiro(i.value, 1) !== proximoReg(); S.cfg.proxReg = inteiro(i.value, 1); }
+      else if(k === "apiKey") guardarClaude(i.value.trim());
       else S.cfg[k] = i.value;
     });
     await salvarCfg(numero); desenhar(); avisar("Ajustes salvos.");
