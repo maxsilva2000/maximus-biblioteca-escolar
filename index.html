@@ -802,6 +802,65 @@ let bibNome = "";
 let tela = "inicio", ctx = {};
 
 const refCfg = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "config");
+/* ---------- Cofre das chaves de IA ----------
+   A configuração é lida também pelos alunos. As chaves ficam num documento à parte,
+   que só a equipe lê. Enquanto a regra não for publicada no Firebase, o cofre responde
+   "negado" e tudo continua como antes; depois dela, as chaves mudam de lugar sozinhas. */
+const CHAVES = ["groqKey","geminiKey","livrosKey","openrouterKey","mistralKey","cfAccount","cfToken"];
+let COFRE = {estado:"esperando", dados:{}}, escutaCofre = null, NA_CONFIG = {};   // NA_CONFIG: chaves que ainda estão na configuração aberta
+const chavesSeguras = () => COFRE.estado === "ok" && !Object.keys(NA_CONFIG).length;
+const refChaves = () => FB.F.doc(FB.db, "chaves", bid());
+const soChaves = d => Object.fromEntries(CHAVES.filter(k => d && d[k]).map(k => [k, d[k]]));
+const REGRA_CHAVES = `    // Chaves de IA: só a equipe da biblioteca lê, só o administrador muda
+    match /chaves/{bib} {
+      function dono() {
+        return request.auth != null && request.auth.token.email == 'maximocontato1@gmail.com';
+      }
+      function eu() {
+        return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+      }
+      function naBiblioteca() {
+        return request.auth != null && eu().aprovado == true && eu().bibliotecaId == bib;
+      }
+      allow read: if dono() || (naBiblioteca() && eu().papel in ['admin', 'auxiliar']);
+      allow write: if dono() || (naBiblioteca() && eu().papel == 'admin');
+    }
+`;
+function ouvirCofre(){
+  if(escutaCofre){ try{ escutaCofre(); }catch(e){} }
+  COFRE = {estado:"esperando", dados:{}};
+  const este = COFRE;
+  escutaCofre = FB.F.onSnapshot(refChaves(), d => {
+    if(COFRE !== este) return;
+    este.estado = "ok"; este.dados = d.exists() ? d.data() : {};
+    sanearCfg(); pedirDesenho(); mudarChaves();
+  }, () => { if(COFRE === este){ este.estado = "negado"; pedirDesenho(); } });
+}
+function pararCofre(){ if(escutaCofre){ try{ escutaCofre(); }catch(e){} escutaCofre = null; } NA_CONFIG = {}; COFRE = {estado:"esperando", dados:{}}; }
+/* tira as chaves da configuração aberta: copia e apaga numa operação só, para nunca perder nenhuma */
+let mudando = false;
+async function mudarChaves(){
+  if(mudando || COFRE.estado !== "ok" || !ehAdmin() || !Object.keys(NA_CONFIG).length) return;
+  mudando = true;
+  const este = COFRE, rc = refChaves(), rg = refCfg();
+  try{
+    await FB.F.runTransaction(FB.db, async tx => {
+      const c = await tx.get(rc), g = await tx.get(rg), velhas = soChaves(g.exists() ? g.data() : {});
+      if(!Object.keys(velhas).length) return;
+      tx.set(rc, Object.assign({}, velhas, c.exists() ? c.data() : {}), {merge:true});
+      tx.update(rg, Object.fromEntries(CHAVES.map(k => [k, FB.F.deleteField()])));
+    });
+    if(COFRE === este){ NA_CONFIG = {}; pedirDesenho(); avisar("Chaves de IA protegidas."); }
+  }catch(e){}
+  mudando = false;
+}
+function configChegou(d){
+  S.cfg = Object.assign(S.cfg, d);
+  if(!ehAluno()) NA_CONFIG = soChaves(d);
+  sanearCfg(); pedirDesenho();
+  if(!ehAluno()) mudarChaves();
+}
+
 /* Salva os ajustes sem tocar no contador de registros: antes, qualquer ajuste salvo
    num aparelho desatualizado fazia a numeração voltar. */
 const salvarCfg = comNumero => {
@@ -809,6 +868,7 @@ const salvarCfg = comNumero => {
   if(!comNumero) delete d.proxReg;
   delete d.juntadosPor;
   d.apiKey = "";   // chave paga: nunca vai para a nuvem
+  if(COFRE.estado !== "negado") CHAVES.forEach(k => delete d[k]);
   return FB.F.setDoc(refCfg(), d, {merge:true});
 };
 const proximoReg = () => Math.max(inteiro(S.cfg.proxReg, 1), maiorRegistro() + 1);
@@ -855,6 +915,7 @@ function pedirDesenho(){
 
 function ouvirDados(){
   pararEscutas();
+  if(!ehAluno()) ouvirCofre();
   ouvirPerfil();
   const on = FB.F.onSnapshot;
   const chegou = new Promise((ok, falhou) => {
@@ -863,16 +924,16 @@ function ouvirDados(){
   if(ehAluno()){
     escutas.push(on(FB.F.query(refCol("pedidos"), FB.F.where("alunoUid","==",USUARIO.uid)),
       s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
-    escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); pedirDesenho(); } }));
+    escutas.push(on(refCfg(), d => { if(d.exists()) configChegou(d.data()); }));
     return chegou;
   }
   escutas.push(on(refCol("pedidos"), s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
   escutas.push(on(refCol("alunos"), s => { S.alunos = s.docs.map(d=>d.data()); pedirDesenho(); }));
   escutas.push(on(refCol("emprestimos"), s => { S.emprestimos = s.docs.map(d=>d.data()); pedirDesenho(); }));
-  escutas.push(on(refCfg(), d => { if(d.exists()){ S.cfg = Object.assign(S.cfg, d.data()); sanearCfg(); pedirDesenho(); } }));
+  escutas.push(on(refCfg(), d => { if(d.exists()) configChegou(d.data()); }));
   return chegou;
 }
-function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; }
+function pararEscutas(){ escutas.forEach(f => { try{ f(); }catch(e){} }); escutas = []; pararCofre(); }
 
 /* A configuração da nuvem é lida por todos os usuários, inclusive alunos.
    A chave do Claude é paga, por isso fica só no aparelho de quem a colocou. */
@@ -880,6 +941,7 @@ const localClaude = () => "maximus:claude:" + (USUARIO ? USUARIO.uid : "");
 function guardarClaude(v){ try{ v ? localStorage.setItem(localClaude(), v) : localStorage.removeItem(localClaude()); }catch(e){} S.cfg.apiKey = v; }
 function lerClaude(){ try{ return localStorage.getItem(localClaude()) || ""; }catch(e){ return ""; } }
 function sanearCfg(){
+  if(COFRE.estado === "ok") Object.assign(S.cfg, COFRE.dados);
   S.cfg.apiKey = ehAluno() ? "" : lerClaude() || S.cfg.apiKey || "";
   if(!Array.isArray(S.cfg.categoriasExtras)) S.cfg.categoriasExtras = [];
   sincronizarCategorias();
@@ -1080,7 +1142,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-6";
+const VERSAO = "2026.12.17-7";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -3913,6 +3975,14 @@ TELAS.ajustes = () => ehAluno() ? `
       <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="apiKey" value="${esc(S.cfg.apiKey)}" placeholder="sk-ant-... em platform.claude.com">
       <div class="rot" style="margin-top:4px">Entra quando as gratuitas chegam ao limite: lê capas, escreve sinopses e pesquisa autores. A chave fica só neste aparelho.</div></div>
     <button class="btn mini" data-acao="salvarCfg">Salvar chave</button>
+    ${chavesSeguras() ? `<p class="notaIA" style="margin:14px 0 0">Chaves guardadas em lugar separado, só para a equipe.</p>`
+    : COFRE.estado !== "esperando" && ehDev() ? `<div class="aviso" style="margin:16px 0 0"><b>Falta proteger as chaves.</b> Hoje elas chegam também às contas de alunos.
+      <ol style="margin:8px 0 0;padding-left:20px;line-height:1.5"><li>Copie a regra.</li><li>No Firebase, abra Firestore Database, aba Regras.</li>
+      <li>Cole logo abaixo da linha que começa com <b>match /databases</b>. Não apague nada.</li><li>Toque em Publicar e volte aqui.</li></ol>
+      <textarea id="textoRegra" readonly hidden rows="6" style="width:100%;margin-top:8px;font-size:12px">${esc(REGRA_CHAVES)}</textarea>
+      <div class="linhab" style="margin:12px 0 0"><button class="btn mini" data-acao="copiarRegra">Copiar regra</button>
+        <a class="btn mini sec" style="text-decoration:none" href="https://console.firebase.google.com/project/${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||"_")}/firestore/rules" target="_blank" rel="noopener">Abrir o Firebase</a>
+        <button class="btn mini sec" data-acao="conferirRegra">Já publiquei, conferir</button></div></div>` : ""}
   </div>
 
   ${ehDev() ? `<div class="cartao"><h2>Manutenção do sistema</h2>
@@ -4817,13 +4887,20 @@ const ACOES = {
     const novasCfg = {};
     document.querySelectorAll("[data-cfg]").forEach(i => { novasCfg[i.dataset.cfg] = i.value; });
     if(!exigeAdmin()) return;
+    if(COFRE.estado === "esperando"){ avisar("Ainda estou conectando. Tente de novo em instantes.", "erro"); return; }
+    const novas = {};
+    CHAVES.forEach(k => { if(k in novasCfg) novas[k] = novasCfg[k].trim(); });
+    if(COFRE.estado === "ok" && Object.keys(novas).some(k => novas[k] !== (COFRE.dados[k]||""))){
+      try{ await FB.F.setDoc(refChaves(), novas, {merge:true}); }
+      catch(e){ avisar("Não consegui guardar as chaves. Confira a internet e tente de novo.", "erro"); return; }
+    }
     let numero = false;
     document.querySelectorAll("[data-cfg]").forEach(i => {
       const k = i.dataset.cfg;
       if(k === "prazo") S.cfg.prazo = inteiro(i.value, 7);
       else if(k === "proxReg"){ numero = inteiro(i.value, 1) !== proximoReg(); S.cfg.proxReg = inteiro(i.value, 1); }
       else if(k === "apiKey") guardarClaude(i.value.trim());
-      else S.cfg[k] = i.value;
+      else S.cfg[k] = CHAVES.includes(k) ? novas[k] : novasCfg[k];
     });
     await salvarCfg(numero); desenhar(); avisar("Ajustes salvos.");
   },
@@ -4845,8 +4922,18 @@ const ACOES = {
   modelo: () => exportarPlanilha([{Titulo:"O Pequeno Príncipe", Autor:"Antoine de Saint-Exupéry", Editora:"Agir",
     Ano:2015, ISBN:"9788522008731", Edicao:"2a", Categoria:"Infantojuvenil", Paginas:96, Exemplares:3,
     Estante:"03", Prateleira:"02", Secao:"Literatura"}], "modelo-importacao"),
+  copiarRegra: async () => {
+    try{ await navigator.clipboard.writeText(REGRA_CHAVES); avisar("Regra copiada. Agora cole no Firebase."); }
+    catch(e){ const t = $("#textoRegra"); t.hidden = false; t.focus(); t.select(); avisar("Toque em Copiar no menu do teclado.", "erro"); }
+  },
+  conferirRegra: () => {
+    ouvirCofre(); desenhar();
+    setTimeout(() => { if(tela === "ajustes") desenhar();
+      const ok = chavesSeguras();
+      avisar(ok ? "Deu certo. As chaves estão protegidas." : COFRE.estado === "ok" ? "Regra certa, mas ainda estou mudando as chaves. Confira de novo em instantes." : "O Firebase ainda não liberou. Depois de publicar, pode levar um minuto.", ok ? "ok" : "erro"); }, 3000);
+  },
   backup: () => {
-    const dados = {versao:2, geradoEm:new Date().toISOString(), cfg:S.cfg, obras:S.obras, alunos:S.alunos, emprestimos:S.emprestimos};
+    const dados = {versao:2, geradoEm:new Date().toISOString(), cfg:Object.fromEntries(Object.entries(S.cfg).filter(([k]) => k !== "apiKey" && !CHAVES.includes(k))), obras:S.obras, alunos:S.alunos, emprestimos:S.emprestimos};
     const {obras, ...resto} = dados;
     /* em partes: um texto único com todas as capas não cabe na memória do celular */
     const partes = [JSON.stringify(resto).slice(0,-1), ',"obras":['];
@@ -5322,7 +5409,11 @@ document.addEventListener("change", async e => {
       for(const o of d.obras) await guardar("obras", o);
       for(const a of d.alunos||[]) await guardar("alunos", a);
       for(const e of d.emprestimos||[]) await guardar("emprestimos", e);
-      if(d.cfg){ S.cfg = Object.assign(S.cfg, d.cfg); await salvarCfg(true); }
+      if(d.cfg){
+        const velhas = soChaves(d.cfg); delete d.cfg.apiKey;
+        if(COFRE.estado === "ok"){ CHAVES.forEach(k => delete d.cfg[k]); if(Object.keys(velhas).length) await FB.F.setDoc(refChaves(), Object.assign(velhas, soChaves(COFRE.dados)), {merge:true}); }
+        S.cfg = Object.assign(S.cfg, d.cfg); await salvarCfg(true);
+      }
       ir("inicio"); avisar("Backup restaurado.");
     }catch(err){ avisar("Arquivo de backup inválido.", "erro"); }
     t.value = "";
