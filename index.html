@@ -775,7 +775,38 @@ const WHATS = "5566996641404";
 const PAPEIS = {dev:"Desenvolvedor", admin:"Administrador", auxiliar:"Auxiliar", aluno:"Aluno", bloqueado:"Bloqueado"};
 const TURNOS = ["Matutino", "Vespertino", "Noturno", "Integral"];
 const ehDev = () => !!USUARIO && USUARIO.papel === "dev";
-const ehAluno = () => !!USUARIO && USUARIO.papel === "aluno";
+const ehAluno = () => !!USUARIO && USUARIO.papel === "aluno" && !USUARIO.cargo;
+/* diretor e coordenador: veem o acervo inteiro e não alteram nada. No servidor têm a mesma permissão
+   do aluno (só leitura do acervo), que já recusa qualquer alteração nos livros; o cargo diz que telas mostrar. */
+const deDirecao = u => !!u && u.papel === "aluno" && !!u.cargo;
+const ehDirecao = () => deDirecao(USUARIO);
+const cargoDe = u => deDirecao(u) ? u.cargo + ", só consulta" : PAPEIS[u.papel] || u.papel;
+/* código de acesso da direção: nome curto da escola e o ano, tudo junto. Ex.: NunesRocha2026. Muda sozinho a cada ano. */
+const FORA_DO_CODIGO = /^(ee|eeb|emeb|emef|emei|umei|cmei|cemei|escola|estadual|municipal|civico|militar|tempo|integral|prof[aºª]?|profo|professora?|dr|dra|dep|pref|prefeito|maj|pm|modelo|[ªº])$/;
+const LIGACAO = /^(d[aeo]s?|e)$/;
+function palavrasEscola(nome){
+  const ps = String(nome||"").replace(/[ªº]/g, "").normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^A-Za-z0-9]+/).filter(p => p && !FORA_DO_CODIGO.test(p.toLowerCase()));
+  while(ps.length && LIGACAO.test(ps[0].toLowerCase())) ps.shift();
+  return ps;
+}
+const anoVigente = () => hoje().slice(0,4);
+function codigoDirecao(nome){
+  const todas = palavrasEscola(nome), fortes = todas.filter(p => !LIGACAO.test(p.toLowerCase()));
+  const usa = fortes.length <= 2 ? todas : /^(dom|sao|santo|santa|dona|irma|sagrado)$/i.test(fortes[0]) ? fortes.slice(0,2) : fortes.slice(-2);
+  return usa.map(p => p[0].toUpperCase() + p.slice(1)).join("") + anoVigente();
+}
+/* aceita maiúsculas e acentos trocados e outras duas partes seguidas do nome, como JoaquimNunes2026 */
+function codigoConfere(nome, digitado){
+  const c = semAcento(digitado).replace(/[^a-z0-9]/g, ""), ano = anoVigente();
+  if(!c.endsWith(ano)) return false;
+  const limpa = s => s.filter(p => !LIGACAO.test(p.toLowerCase())).map(p => p.toLowerCase()), fortes = limpa(palavrasEscola(nome)), meio = c.slice(0, -4);
+  if(c === codigoDirecao(nome).toLowerCase() || meio === palavrasEscola(nome).join("").toLowerCase()) return true;
+  for(let i=0;i<fortes.length;i++) for(let j=i+Math.min(2,fortes.length);j<=fortes.length;j++) if(fortes.slice(i,j).join("") === meio) return true;
+  return false;
+}
+const TELAS_DIRECAO = ["inicio","acervo","obra","relatorios","ajustes","abrindo","entrar","pendente"];
+const ACOES_DIRECAO = ["aba","ajustes","voltar","sair","recarregar","pedirLiberacao","scanBusca","fecharScanner","lanterna","abrirObra","abrirCategoria","verSituacao","cat","maisLista","modoLista",
+  "limparFiltros","rel","abrirBaixar","fecharBaixar","exportar","exportarRelPDF","exportarCapas","tema","decoracao","baixarDeNovo","copiarEndereco","iconeVisto"];
 const daEquipe = () => !!USUARIO && ["dev","admin","auxiliar"].includes(USUARIO.papel);
 const ehAdmin = () => !!USUARIO && (USUARIO.papel === "admin" || ehDev());
 function exigeAdmin(){
@@ -825,6 +856,7 @@ const visitando = () => !!bibAtiva && bibAtiva !== USUARIO.bibliotecaId;
 const refDoc = (loja, id) => FB.F.doc(FB.db, "bibliotecas", bid(), loja, id);
 const refCol = (loja) => FB.F.collection(FB.db, "bibliotecas", bid(), loja);
 function podeEscrever(){
+  if(ehDirecao()){ avisar("Seu acesso é só para consulta.", "erro"); return false; }
   if(!USUARIO || !USUARIO.aprovado){
     avisar("Sua conta ainda não foi liberada, então nada pode ser gravado.", "erro");
     return false;
@@ -906,9 +938,9 @@ async function mudarChaves(){
 function configChegou(d){
   CFG_OK = true;
   S.cfg = Object.assign(S.cfg, d);
-  if(!ehAluno()) NA_CONFIG = soChaves(d);
+  if(daEquipe()) NA_CONFIG = soChaves(d);
   sanearCfg(); pedirDesenho();
-  if(!ehAluno()) mudarChaves();
+  if(daEquipe()) mudarChaves();
 }
 
 /* Salva os ajustes sem tocar no contador de registros: antes, qualquer ajuste salvo
@@ -941,7 +973,8 @@ function ouvirPerfil(){
   escutas.push(FB.F.onSnapshot(FB.F.doc(FB.db, "usuarios", USUARIO.uid), d => {
     if(!d.exists()) return;
     const p = d.data();
-    const eraAprovado = USUARIO.aprovado;
+    const eraAprovado = USUARIO.aprovado, antes = USUARIO;
+    if(p.aprovado && eraAprovado && deDirecao(p) !== deDirecao(antes)){ location.reload(); return; }
     USUARIO = p;
     if(!p.aprovado){
       pararEscutas();
@@ -1121,11 +1154,15 @@ async function apagarObra(id){
 
 function ouvirDados(){
   pararEscutas();
-  if(!ehAluno()) ouvirCofre();
+  if(daEquipe()) ouvirCofre();
   ouvirPerfil();
   const on = FB.F.onSnapshot;
   const acervo = ouvirAcervo();
   const primeira = (q, f) => new Promise((ok, x) => escutas.push(on(q, s => { f(s); pedirDesenho(); ok(); }, x)));
+  if(ehDirecao()){
+    escutas.push(on(refCfg(), d => { if(d.exists()) configChegou(d.data()); }));
+    return acervo;
+  }
   if(ehAluno()){
     escutas.push(on(FB.F.query(refCol("pedidos"), FB.F.where("alunoUid","==",USUARIO.uid)),
       s => { S.pedidos = s.docs.map(d=>d.data()); conferirPedidos(); pedirDesenho(); }));
@@ -1148,7 +1185,7 @@ function guardarClaude(v){ try{ v ? localStorage.setItem(localClaude(), v) : loc
 function lerClaude(){ try{ return localStorage.getItem(localClaude()) || ""; }catch(e){ return ""; } }
 function sanearCfg(){
   if(COFRE.estado === "ok") Object.assign(S.cfg, COFRE.dados);
-  S.cfg.apiKey = ehAluno() ? "" : lerClaude() || S.cfg.apiKey || "";
+  S.cfg.apiKey = !daEquipe() ? "" : lerClaude() || S.cfg.apiKey || "";
   if(!Array.isArray(S.cfg.categoriasExtras)) S.cfg.categoriasExtras = [];
   sincronizarCategorias();
   S.cfg.proxReg = inteiro(S.cfg.proxReg, 1);
@@ -1277,7 +1314,17 @@ async function listarEscolas(){
   return [...mapa.values()].sort((a,b) => semAcento(a.nome) < semAcento(b.nome) ? -1 : 1);
 }
 
-async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite}){
+const CARGOS = {diretor:"Diretor(a)", coordenador:"Coordenador(a)"};
+async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite, codigo}){
+  const direcao = CARGOS[tipo], soEntra = tipo === "aluno" || direcao;
+  /* confere a escola antes, para não deixar uma conta pela metade */
+  let escolaPronta = null;
+  if(soEntra && !DEV_EMAILS.includes(email.trim().toLowerCase())){
+    const d = await FB.F.getDoc(FB.F.doc(FB.db, "escolas", escolaId));
+    if(!d.exists()) throw new Error("Essa escola ainda não usa o Máximus. Fale com a pessoa responsável pela biblioteca.");
+    escolaPronta = d.data();
+    if(direcao && !codigoConfere(escolaPronta.nome, codigo)) throw new Error("Código de acesso incorreto. Peça o código de " + anoVigente() + " à equipe da biblioteca.");
+  }
   const cred = await FB.A.createUserWithEmailAndPassword(FB.auth, email.trim(), senha);
   const u = cred.user.uid;
   await FB.A.updateProfile(cred.user, {displayName: nome}).catch(()=>{});
@@ -1286,7 +1333,7 @@ async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma
   let bibliotecaId, papel, nomeEscola, criarBiblioteca = false;
 
   /* código de convite: entra já liberado no acervo de quem convidou */
-  if(convite && convite.trim() && tipo !== "aluno"){
+  if(convite && convite.trim() && !soEntra){
     const c = await lerConvite(convite);
     if(!c) throw new Error("Código de convite inválido ou desativado.");
     const perfilConvidado = {uid:u, nome, email: email.trim().toLowerCase(), papel: dev ? "dev" : "auxiliar",
@@ -1297,13 +1344,17 @@ async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma
   }
 
   if(tipo === "aluno" && !dev){
-    const d = await FB.F.getDoc(FB.F.doc(FB.db, "escolas", escolaId));
-    if(!d.exists()) throw new Error("Essa escola ainda não usa o Máximus. Fale com a pessoa responsável pela biblioteca.");
     const perfilAluno = {uid:u, nome, email: email.trim().toLowerCase(), papel:"aluno", aprovado:true,
-      bibliotecaId: d.data().bibliotecaId, escola: d.data().nome, turma: turma||"", turno: turno||"",
+      bibliotecaId: escolaPronta.bibliotecaId, escola: escolaPronta.nome, turma: turma||"", turno: turno||"",
       criadoEm: new Date().toISOString()};
     await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", u), perfilAluno);
     return perfilAluno;
+  }
+  if(direcao && !dev){
+    const perfilDirecao = {uid:u, nome, email: email.trim().toLowerCase(), papel:"aluno", cargo:direcao, aprovado:true,
+      bibliotecaId: escolaPronta.bibliotecaId, escola: escolaPronta.nome, criadoEm: new Date().toISOString()};
+    await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", u), perfilDirecao);
+    return perfilDirecao;
   }
 
   if(escolaId && escolaId !== "__nova"){
@@ -1351,7 +1402,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-14";
+const VERSAO = "2026.12.17-15";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -2636,7 +2687,8 @@ const VOLTA = {obra:"acervo", aluno:"alunos", cadastro:"inicio", ajustes:"inicio
 const ABAS_EQUIPE = [["inicio","inicio","Início"],["acervo","acervo","Acervo"],["cadastro","cadastro","Cadastrar"],
   ["emprestimos","emprestimos","Empréstimos"],["alunos","alunos","Alunos"],["relatorios","relatorios","Relatórios"]];
 const ABAS_ALUNO = [["catalogo","acervo","Catálogo"],["meuspedidos","emprestimos","Meus pedidos"],["ajustes","ajustes","Conta"]];
-const abas = () => ehAluno() ? ABAS_ALUNO : ABAS_EQUIPE;
+const ABAS_DIRECAO = [["inicio","inicio","Início"],["acervo","acervo","Acervo"],["relatorios","relatorios","Relatórios"],["ajustes","ajustes","Conta"]];
+const abas = () => ehDirecao() ? ABAS_DIRECAO : ehAluno() ? ABAS_ALUNO : ABAS_EQUIPE;
 
 const formVazio = () => ({titulo:"",autor:"",editora:"",ano:"",isbn:"",edicao:"",categoria:"",paginas:"",
   idioma:"",sinopse:"",capa:"",capaUrl:"",estante:"",prateleira:"",secao:"",codigos:[]});
@@ -2652,6 +2704,7 @@ const historico = [];
 const ABAS_RAIZ = ["inicio", "catalogo", "acervo", "cadastro", "emprestimos", "alunos", "relatorios", "meuspedidos"];
 
 function ir(t, dados, semGuardar){
+  if(ehDirecao() && !TELAS_DIRECAO.includes(t)) return;
   if(!semGuardar && tela && tela !== t) historico.push({tela, ctx});
   if(historico.length > 40) historico.shift();
   tela = t;
@@ -2695,7 +2748,8 @@ DEPOIS.entrar = () => {
   if(tipo) tipo.addEventListener("change", () => {
     ctx.tipo = tipo.value;
     $("#campoAluno").style.display = tipo.value === "aluno" ? "block" : "none";
-    $("#campoConvite").style.display = tipo.value === "aluno" ? "none" : "block";
+    $("#campoConvite").style.display = tipo.value === "equipe" ? "block" : "none";
+    $("#dicaDirecao").style.display = $("#campoCodigo").style.display = CARGOS[tipo.value] ? "block" : "none";
   });
   const sel = $("#fEscolaSel");
   if(!sel) return;
@@ -2780,9 +2834,12 @@ TELAS.entrar = () => {
     ${criar ? `
       <div class="campo"><label>Quem é você?</label>
         <select id="fTipo">
-          <option value="equipe" ${ctx.tipo!=="aluno"?"selected":""}>Trabalho na biblioteca da escola</option>
+          <option value="equipe" ${!ctx.tipo||ctx.tipo==="equipe"?"selected":""}>Trabalho na biblioteca da escola</option>
+          <option value="diretor" ${ctx.tipo==="diretor"?"selected":""}>Sou diretor(a)</option>
+          <option value="coordenador" ${ctx.tipo==="coordenador"?"selected":""}>Sou coordenador(a)</option>
           <option value="aluno" ${ctx.tipo==="aluno"?"selected":""}>Sou aluno</option>
-        </select></div>
+        </select>
+        <p class="rot" id="dicaDirecao" style="margin:8px 0 0;display:${CARGOS[ctx.tipo]?"block":"none"}">Acesso só para consulta: você vê os livros, as quantidades e as sinopses, sem alterar nada.</p></div>
       <div class="campo"><label>Seu nome</label><input id="fNome" autocomplete="name"></div>
       <div class="campo"><label>E-mail</label><input id="fEmail" type="email" autocomplete="email"></div>
       <div class="campo"><label>Senha</label>
@@ -2790,7 +2847,7 @@ TELAS.entrar = () => {
           <input id="fSenha" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres">
           <button class="btn sec" style="width:auto;padding:11px 14px" data-acao="verSenha">👁</button>
         </div></div>
-      <div class="campo" id="campoConvite" style="display:${ctx.tipo==="aluno"?"none":"block"}">
+      <div class="campo" id="campoConvite" style="display:${ctx.tipo && ctx.tipo!=="equipe"?"none":"block"}">
         <label>Código de convite, se você recebeu um</label>
         <input id="fConvite" value="${esc(ctx.convite||"")}" placeholder="deixe vazio se não tiver"
           style="text-transform:uppercase"></div>
@@ -2803,6 +2860,8 @@ TELAS.entrar = () => {
       <div class="campo" id="campoNova" style="display:none">
         <label>Nome da escola</label>
         <input id="fEscola" placeholder="EMEB Prefeito Fausto de Sousa Faria"></div>
+      <div class="campo" id="campoCodigo" style="display:${CARGOS[ctx.tipo]?"block":"none"}"><label>Código de acesso da escola</label>
+        <input id="fCodigo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome da escola e o ano, tudo junto"></div>
       <div id="campoAluno" style="display:${ctx.tipo==="aluno"?"block":"none"}">
         <div class="dupla">
           <div class="campo"><label>Turma</label><input id="fTurma" placeholder="5º Ano H"></div>
@@ -2812,6 +2871,7 @@ TELAS.entrar = () => {
       </div>
       <button class="btn" data-acao="registrar">Criar conta</button>
       <p class="rot" style="margin-bottom:0">Aluno entra direto e pode ver o acervo e pedir livros.
+      Diretor e coordenador entram com o código da escola.
       Quem trabalha na biblioteca passa por liberação antes do primeiro acesso.</p>
     ` : `
       <div class="campo"><label>E-mail</label><input id="fEmail" type="email" autocomplete="email"></div>
@@ -2942,7 +3002,38 @@ DEPOIS.numeracao = () => {
   }));
 };
 
+function inicioDirecao(){
+  const t = totais(), fora = t.emprestados + t.atrasados, cat = {};
+  S.obras.forEach(o => { const k=o.categoria||"Sem categoria"; cat[k]=(cat[k]||0)+o.exemplares.length; });
+  const cats = Object.entries(cat).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const situ = [["disponíveis",t.disponiveis,"s-disp"],["emprestados",fora,"s-empr"]].concat(t.reservados ? [["reservados",t.reservados,"s-res"]] : []);
+  const com = f => milhar(S.obras.length - S.obras.filter(f).length) + " de " + milhar(t.titulos);
+  return avisoIcone() + `
+  <section class="heroi">
+    <div class="onde">${esc(S.cfg.escola||"Biblioteca Escolar")}</div>
+    <div class="total">${milhar(t.livros)}<small>${t.livros===1?"livro":"livros"} no acervo</small></div>
+    ${t.livros ? `<div class="faixaAcervo">${situ.filter(x=>x[1]).map(([,n,c])=>`<i class="${c}" style="flex:${n}"></i>`).join("")}</div>` : ""}
+    <div class="legenda">${situ.map(([r,n,c])=>`<span><i class="${c}"></i><b>${milhar(n)}</b> ${r}</span>`).join("")}
+      <span><b>${milhar(t.titulos)}</b> ${t.titulos===1?"título":"títulos"}</span></div>
+  </section>
+  <div class="grade" style="grid-template-columns:1fr 1fr">
+    <button class="tile" data-acao="aba" data-t="acervo">${ico("busca")}<span>Pesquisar livro</span></button>
+    <button class="tile" data-acao="verSituacao" data-v="disp">${ico("certo")}<span>Livros disponíveis</span></button>
+    <button class="tile" data-acao="verSituacao" data-v="fora">${ico("emprestimos")}<span>Livros emprestados</span></button>
+    <button class="tile" data-acao="aba" data-t="relatorios">${ico("relatorios")}<span>Relatórios</span></button>
+  </div>
+  ${cats.length?`<div class="cartao"><h2>Na estante</h2>
+    <div class="estante">${cats.map(([c,n],i)=>`<button class="lombada" data-acao="abrirCategoria" data-v="${esc(c)}"
+      style="--i:${i};height:${Math.round(84+106*Math.sqrt(n/cats[0][1]))}px;background:${PANOS[i%PANOS.length]}"
+      aria-label="${esc(c)}: ${n} livros"><span>${esc(c)}</span><b>${milhar(n)}</b></button>`).join("")}</div>
+    <p class="rot" style="margin:10px 0 0">Maiores categorias. Toque em uma lombada para ver os livros.</p></div>`:""}
+  ${t.titulos?`<div class="cartao"><h2>Catalogação</h2>
+    <div class="num"><span class="rot">Títulos com autor</span><b>${com(semAutor)}</b></div>
+    <div class="num"><span class="rot">Títulos com sinopse</span><b>${com(semSinopse)}</b></div></div>`:""}`;
+}
+
 TELAS.inicio = () => {
+  if(ehDirecao()) return inicioDirecao();
   const t = totais();
   const abertos = S.emprestimos.filter(e=>!e.devolucao);
   const atras = abertos.filter(e=>diasAte(e.prevista)<0);
@@ -3323,7 +3414,7 @@ function pintarAcervo(){
     alvo.className = "";
     alvo.innerHTML = S.obras.length
       ? `<div class="vazio">${ico("busca")}<p>Nenhum livro com esse filtro.</p><button class="btn mini sec" data-acao="limparFiltros">Limpar filtros</button></div>`
-      : `<div class="vazio">${ico("acervo")}<p>O acervo está vazio.</p><button class="btn mini" data-acao="aba" data-t="cadastro">Cadastrar o primeiro livro</button></div>`;
+      : `<div class="vazio">${ico("acervo")}<p>O acervo está vazio.</p>${ehDirecao()?"":`<button class="btn mini" data-acao="aba" data-t="cadastro">Cadastrar o primeiro livro</button>`}</div>`;
     return;
   }
   rolagem(alvo, lista, o => cartaoLivro(o, modo), 36);
@@ -3345,7 +3436,7 @@ TELAS.acervo = () => {
   </div>
   ${cats.length>1?`<div class="chips" id="catsAcervo"><button class="chip ${!cat?"on":""}" data-acao="cat" data-v="">Todas</button>${
     cats.map(([c,n])=>`<button class="chip ${cat===c?"on":""}" data-acao="cat" data-v="${esc(c)}">${esc(c)} <i>${milhar(n)}</i></button>`).join("")}</div>`:""}
-  <div class="cabLista"><span id="quantos"></span><button data-acao="etiquetasAcervo">${ico("etiqueta")} Etiquetas</button></div>
+  <div class="cabLista"><span id="quantos"></span>${ehDirecao()?"":`<button data-acao="etiquetasAcervo">${ico("etiqueta")} Etiquetas</button>`}</div>
   <div id="livros" class="${modo}"></div><div class="fimLista"></div>`;
 };
 /* Faz um campo de busca entender o leitor de código: ele digita em rajada e,
@@ -3439,7 +3530,7 @@ TELAS.obra = () => {
     <div style="display:flex;gap:14px">
       <div style="flex:0 0 auto;text-align:center">
         ${capaHtml(o,"capa-g","width:118px;height:168px")}
-        <input type="file" accept="image/*" id="arqCapaFicha" hidden>
+        ${ehDirecao() ? "" : `<input type="file" accept="image/*" id="arqCapaFicha" hidden>
         <div class="linhab" style="justify-content:center;margin:8px 0 0;gap:6px">
           <button class="chip" data-acao="capaFotoFicha">${ico("camera")} Foto</button>
           <button class="chip" data-acao="capaArquivoFicha">${ico("imagem")} Imagem</button>
@@ -3447,7 +3538,7 @@ TELAS.obra = () => {
           ${(o.capa||o.capaUrl) ? `<button class="chip" data-acao="capaRemoverFicha">${ico("fechar")} Tirar</button>` : ""}
         </div>
         ${temIA() ? `<button class="chip" style="margin-top:8px;width:100%;text-align:center"
-          data-acao="lerPaginaFicha">${ico("pagina")} Ler página interna</button>` : ""}
+          data-acao="lerPaginaFicha">${ico("pagina")} Ler página interna</button>` : ""}`}
       </div>
       <div style="flex:1;min-width:0"><h2 style="margin-bottom:4px">${esc(o.titulo)}</h2>
         <div class="rot">${esc(o.autor||"Autor não informado")}</div></div>
@@ -3468,20 +3559,20 @@ TELAS.obra = () => {
           ${e?`<div class="meta">${esc(a?a.nome:"Aluno removido")} · até ${brDate(e.prevista)}</div>`:""}</div>
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
           <span class="carimbo c-${s}">${NOME_STATUS[s]}</span>
-          ${s==="disponivel"?`<button class="chip" data-acao="emprestarDaqui" data-r="${x.registro}">Emprestar</button>`:""}
+          ${s==="disponivel" && !ehDirecao()?`<button class="chip" data-acao="emprestarDaqui" data-r="${x.registro}">Emprestar</button>`:""}
           ${e?`<button class="chip" data-acao="devolver" data-e="${e.id}">Devolver</button>`:""}
-          <button class="chip" data-acao="etiqueta" data-r="${x.registro}">Etiqueta</button>
+          ${ehDirecao()?"":`<button class="chip" data-acao="etiqueta" data-r="${x.registro}">Etiqueta</button>`}
         </div></div>`;
     }).join("")}
-    <div class="linhab" style="margin-top:12px">
+    ${ehDirecao()?"":`<div class="linhab" style="margin-top:12px">
       <button class="btn mini sec" data-acao="maisExemplar">Acrescentar exemplar</button>
       <button class="btn mini sec" data-acao="etiquetasTodas">Imprimir todas as etiquetas</button>
-    </div>
+    </div>`}
   </div>
-  <div class="linhab">
+  ${ehDirecao()?"":`<div class="linhab">
     <button class="btn mini sec" data-acao="editarObra">Editar ficha</button>
     <button class="btn mini per" data-acao="removerObra">Remover do acervo</button>
-  </div>`;
+  </div>`}`;
 };
 
 TELAS.etiqueta = () => {
@@ -3961,7 +4052,8 @@ function linhasRelatorio(tipo){
     case "estante": return [...ex].sort((a,b)=>((a.Estante||"zz")+a.Prateleira)<((b.Estante||"zz")+b.Prateleira)?-1:1);
     case "idioma": return [...ex].sort((a,b)=>(a.Idioma||"zz")<(b.Idioma||"zz")?-1:1);
     case "disponiveis": return ex.filter(l=>l.Status==="Disponível");
-    case "emprestados": return S.emprestimos.filter(e=>!e.devolucao).map(daEmp);
+    case "emprestados": if(ehDirecao()) return ex.filter(l=>l.Status==="Emprestado"||l.Status==="Atrasado");
+      return S.emprestimos.filter(e=>!e.devolucao).map(daEmp);
     case "atrasados": return S.emprestimos.filter(e=>!e.devolucao && diasAte(e.prevista)<0).map(daEmp);
     case "historico": return S.emprestimos.map(daEmp);
     case "alunos": return S.alunos.map(a=>({Nome:a.nome, Turma:a.turma, Matricula:a.matricula, Telefone:a.telefone,
@@ -3978,6 +4070,7 @@ function linhasRelatorio(tipo){
   return [];
 }
 
+const RELS_DIRECAO = ["acervo","disponiveis","emprestados","quantidade","categoria","autor","estante","idioma"];
 const ICONE_REL = {acervo:"acervo",categoria:"grade",autor:"pessoa",emprestados:"emprestimos",atrasados:"alerta",disponiveis:"certo",
   historico:"relogio",estante:"lista",quantidade:"relatorios",idioma:"globo",alunos:"alunos",pessoas:"equipe",repetidos:"alerta",trocar:"etiqueta"};
 const GRUPO_REL = {categoria:["Categoria","Sem categoria"],autor:["Autor","Autor não informado"],estante:["Estante","Sem estante"],idioma:["Idioma","Idioma não informado"],repetidos:["Registro",""]};
@@ -4004,7 +4097,7 @@ function pintarRelatorio(){
   const alvo = $("#relCorpo"); if(!alvo) return;
   const tipo = tipoRel(), linhas = linhasFiltradas(), g = GRUPO_REL[tipo];
   $("#relTotal").innerHTML = `${milhar(linhas.length)}<small>${{categoria:"exemplares",autor:"exemplares",estante:"exemplares",idioma:"exemplares",acervo:"exemplares",disponiveis:"exemplares",
-    quantidade:"categorias",alunos:"alunos",pessoas:"pessoas",repetidos:"livros com número repetido",trocar:"etiquetas"}[tipo]||"empréstimos"}</small>`;
+    quantidade:"categorias",alunos:"alunos",pessoas:"pessoas",repetidos:"livros com número repetido",trocar:"etiquetas"}[tipo]||(ehDirecao()?"exemplares":"empréstimos")}</small>`;
   $("#relBaixar").disabled = !linhas.length;
   if(!linhas.length){
     if(olheiro){ olheiro.disconnect(); olheiro = null; }
@@ -4023,7 +4116,7 @@ function pintarRelatorio(){
   }
   if(tipo==="trocar"){ rolagem(alvo, linhas, l => `<button class="linhaLivro" data-acao="abrirObra" data-id="${esc(l._id)}">${capaHtml(obra(l._id),"capa-l")}<span class="info"><strong>${esc(l.Titulo)}</strong>
     <small>${esc(l.Autor||"Autor não informado")}</small><small class="regs"><i class="velho">${esc(l.NumeroAntigo)}</i>${ico("seta")}<i>${esc(l.NumeroNovo)}</i></small></span></button>`, 40); return; }
-  if(tipo==="acervo"||tipo==="disponiveis"){ rolagem(alvo, porLivro(linhas), linhaRelLivro, 30); return; }
+  if(tipo==="acervo"||tipo==="disponiveis"||tipo==="emprestados"&&ehDirecao()){ rolagem(alvo, porLivro(linhas), linhaRelLivro, 30); return; }
   if(tipo==="quantidade"){ const maior = linhas[0].Exemplares;
     rolagem(alvo, linhas, l => `<button class="barraCat" data-acao="abrirCategoria" data-v="${esc(l.Categoria)}"><span>${esc(l.Categoria)}</span><b>${milhar(l.Exemplares)}</b><em><i style="width:${l.Exemplares/maior*100}%"></i></em></button>`, 60); return; }
   if(tipo==="pessoas"){ const ps = producao("tudo").filter(p => linhas.some(l=>l.Nome===p.nome && l.Email===p.email)); alvo.innerHTML = ps.map((p,i)=>linhaPessoa(p,i,ps[0].titulos)).join(""); return; }
@@ -4036,7 +4129,7 @@ function pintarRelatorio(){
 
 TELAS.relatorios = () => {
   const tipo = tipoRel();
-  return `<div class="relTipos" id="relTipos">${RELS.filter(r => r[0]==="pessoas" ? ehDev() : r[0]==="repetidos" ? registrosRepetidos().length : r[0]==="trocar" ? S.obras.some(o=>o.exemplares.some(x=>x.antes)) : true).map(([v,n]) =>
+  return `<div class="relTipos" id="relTipos">${RELS.filter(r => ehDirecao() ? RELS_DIRECAO.includes(r[0]) : r[0]==="pessoas" ? ehDev() : r[0]==="repetidos" ? registrosRepetidos().length : r[0]==="trocar" ? S.obras.some(o=>o.exemplares.some(x=>x.antes)) : true).map(([v,n]) =>
       `<button class="${tipo===v?"on":""}" data-acao="rel" data-v="${v}">${ico(ICONE_REL[v])}<span>${n}</span></button>`).join("")}</div>
     <section class="heroi relHeroi"><div><div class="onde">${esc(nomeRel(tipo))}</div><div class="total" id="relTotal"></div></div>
       <button class="baixar" id="relBaixar" data-acao="abrirBaixar">${ico("baixar")}<span>Baixar</span></button></section>
@@ -4085,7 +4178,17 @@ function imprimirRelatorio(){
   setTimeout(() => window.print(), 60);
 }
 
-TELAS.ajustes = () => ehAluno() ? `
+TELAS.ajustes = () => ehDirecao() ? `
+  <div class="cartao"><h2>Sua conta</h2>
+    <div class="num"><span class="rot">Nome</span><span class="dir">${esc(USUARIO.nome||"")}</span></div>
+    <div class="num"><span class="rot">E-mail</span><span class="dir">${esc(USUARIO.email)}</span></div>
+    <div class="num"><span class="rot">Escola</span><span class="dir">${esc(USUARIO.escola||"")}</span></div>
+    <div class="num"><span class="rot">Perfil</span><span class="dir">${esc(cargoDe(USUARIO))}</span></div>
+    <p class="rot">Você vê todo o acervo, as quantidades, as sinopses e os relatórios. Para corrigir algum livro, fale com a equipe da biblioteca.</p>
+    <div class="linhab" style="margin-top:12px"><button class="btn mini per" data-acao="sair">Sair da conta</button></div>
+  </div>
+  ${ajudaIphone()}
+  <div class="cartao"><h2>Aparência</h2>${chipsTema()}</div>` : ehAluno() ? `
   <div class="cartao"><h2>Sua conta</h2>
     <div class="num"><span class="rot">Nome</span><span class="dir">${esc(USUARIO.nome||"")}</span></div>
     <div class="num"><span class="rot">E-mail</span><span class="dir">${esc(USUARIO.email)}</span></div>
@@ -4248,6 +4351,7 @@ TELAS.escolas = () => {
           <div style="min-width:0">
             <div class="serif" style="font-size:15px">${esc(e.nome)}</div>
             <div class="reg">${e.padrao ? "da lista, sem biblioteca aberta ainda" : "biblioteca ativa"}</div>
+            ${e.padrao ? "" : `<div class="meta">Código da direção: <b style="color:var(--ouro2)">${esc(codigoDirecao(e.nome))}</b></div>`}
           </div>
           ${e.padrao ? "" : `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
             <button class="chip on" data-acao="abrirBiblioteca" data-e="${esc(e.id)}">Abrir acervo</button>
@@ -4266,7 +4370,8 @@ TELAS.usuarios = () => {
   const lista = USUARIOS;
   const pend = lista.filter(u => !u.aprovado);
   const equipe = lista.filter(u => u.aprovado && u.papel !== "aluno");
-  const alunos = lista.filter(u => u.aprovado && u.papel === "aluno");
+  const alunos = lista.filter(u => u.aprovado && u.papel === "aluno" && !u.cargo), direcao = lista.filter(u => u.aprovado && deDirecao(u));
+  const escolaCod = visitando() ? bibNome || S.cfg.escola : USUARIO.escola;
   const cartao = u => `<div class="num">
     <div style="min-width:0">
       <div class="serif" style="font-size:15px">${esc(u.nome||"Sem nome")}</div>
@@ -4276,10 +4381,12 @@ TELAS.usuarios = () => {
         milhar(contagemDe(u))} ${contagemDe(u)===1?"título cadastrado":"títulos cadastrados"}</div>`:""}
     </div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
-      <span class="papel ${u.aprovado?u.papel:"pendente"}">${u.aprovado?(PAPEIS[u.papel]||u.papel):"Aguardando"}</span>
+      <span class="papel ${u.aprovado?u.papel:"pendente"}">${esc(u.aprovado?cargoDe(u):"Aguardando")}</span>
       ${u.uid!==USUARIO.uid ? `
         ${!u.aprovado?`<button class="chip on" data-acao="aprovar" data-u="${u.uid}">Aprovar</button>`:""}
-        ${u.aprovado&&u.papel==="auxiliar"?`<button class="chip" data-acao="promover" data-u="${u.uid}">Tornar admin</button>`:""}
+        ${u.aprovado&&u.papel==="auxiliar"?`<button class="chip" data-acao="promover" data-u="${u.uid}">Tornar admin</button>
+          <button class="chip" data-acao="virarDirecao" data-u="${u.uid}" data-n="${esc(u.nome||u.email)}">Só consulta</button>`:""}
+        ${u.aprovado&&deDirecao(u)?`<button class="chip" data-acao="virarAuxiliar" data-u="${u.uid}" data-n="${esc(u.nome||u.email)}">Tornar auxiliar</button>`:""}
         ${u.aprovado?`<button class="chip" data-acao="bloquear" data-u="${u.uid}">Bloquear</button>`:""}
         ${ehDev()?`<button class="chip" data-acao="excluirUsuario" data-u="${u.uid}"
           data-n="${esc(u.nome||u.email)}">Excluir</button>`:""}
@@ -4300,12 +4407,18 @@ TELAS.usuarios = () => {
         </div></div>`).join("")}
       <button class="btn mini" style="margin-top:12px" data-acao="gerarConvite">Gerar código de convite</button>
     </div>
+    <div class="cartao"><h2>Acesso da direção e da coordenação</h2>
+      <p class="rot" style="margin-top:0">O diretor ou coordenador cria a conta, escolhe a escola e digita este código. Ele vê os livros e não altera nada. O código muda sozinho todo ano.</p>
+      <div style="font-size:24px;font-weight:700;color:var(--ouro2);overflow-wrap:anywhere;margin:4px 0 12px">${esc(codigoDirecao(escolaCod))}</div>
+      <button class="btn mini" data-acao="enviarCodigo" data-n="${esc(escolaCod)}">Enviar pelo WhatsApp</button></div>
     <div class="linhab"><button class="btn mini sec" data-acao="recarregarUsuarios">Atualizar lista</button>
       ${ehDev()?`<button class="btn mini sec" data-acao="aba" data-t="producao">Livros por pessoa</button>`:""}</div>
     <div class="cartao"><h2>Aguardando liberação${pend.length?" ("+pend.length+")":""}</h2>
       ${pend.length?pend.map(cartao).join(""):`<div class="vazio">Ninguém na fila.</div>`}</div>
     <div class="cartao"><h2>Equipe da biblioteca${equipe.length?" ("+equipe.length+")":""}</h2>
       ${equipe.length?equipe.map(cartao).join(""):`<div class="vazio">Nenhum usuário ativo.</div>`}</div>
+    <div class="cartao"><h2>Direção e coordenação${direcao.length?" ("+direcao.length+")":""}</h2>
+      ${direcao.length?direcao.map(cartao).join(""):`<div class="vazio">Ninguém ainda.</div>`}</div>
     <div class="cartao"><h2>Alunos com conta${alunos.length?" ("+alunos.length+")":""}</h2>
       ${alunos.length?alunos.map(cartao).join(""):`<div class="vazio">Nenhum aluno cadastrado ainda.</div>`}</div>
     ${ehDev()?`<div class="cartao"><h2>Painel do desenvolvedor</h2>
@@ -4556,6 +4669,7 @@ async function balcao(a){
 async function tratarCodigo(valor){
   const achado = acharExemplar(valor);
   if(achado){ ir("obra", {id:achado.obra.id}); avisar("Livro encontrado: " + achado.obra.titulo); return; }
+  if(ehDirecao()){ avisar("Esse código não está no acervo da escola.", "erro"); return; }
   if(daEquipe() && S.obras.length){ ir("vincular", {codigo: limparCodigo(valor), depois: "ficha"}); return; }
   avisar("Não está no acervo. Buscando os dados...");
   const d = await buscarBiblio({isbn:valor});
@@ -4593,14 +4707,15 @@ const ACOES = {
     const tipo = $("#fTipo") ? $("#fTipo").value : "equipe";
     const turma = $("#fTurma") ? $("#fTurma").value.trim() : "";
     const turno = $("#fTurno") ? $("#fTurno").value : "";
-    const convite = $("#fConvite") ? $("#fConvite").value.trim().toUpperCase() : "";
+    const convite = $("#fConvite") && tipo === "equipe" ? $("#fConvite").value.trim().toUpperCase() : "";
     if(!nome || !email || !senha){ avisar("Preencha nome, e-mail e senha.", "erro"); return; }
     if(!escolaId && !convite){ avisar("Escolha a escola na lista ou informe o código de convite.", "erro"); return; }
     if(!convite && escolaId === "__nova" && !escolaNome){ avisar("Informe o nome da escola.", "erro"); return; }
-    if(tipo === "aluno" && escolaId === "__nova"){ avisar("Aluno precisa escolher uma escola já cadastrada.", "erro"); return; }
+    if(tipo !== "equipe" && escolaId === "__nova"){ avisar("Escolha uma escola que já está na lista.", "erro"); return; }
+    if(CARGOS[tipo] && !$("#fCodigo").value.trim()){ avisar("Digite o código de acesso da escola.", "erro"); return; }
     if(tipo === "aluno" && !turma){ avisar("Informe a sua turma.", "erro"); return; }
     $("#statusAuth").innerHTML = `<div class="rot" style="padding-top:10px"><span class="giro"></span>Criando a conta...</div>`;
-    try{ await criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite}); }
+    try{ await criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite, codigo: $("#fCodigo") ? $("#fCodigo").value : ""}); }
     catch(err){ $("#statusAuth").innerHTML = ""; avisar(erroAuth(err), "erro"); }
   },
   recuperar: async () => {
@@ -4853,6 +4968,7 @@ const ACOES = {
   periodo: el => { ctx.per = el.dataset.v; desenhar(); },
   livrosDe: el => { if(!ehDev()) return; historico.push({tela, ctx}); ir("acervo", {por: el.dataset.u, ordem:"recentes"}, true); },
   tirarPessoa: () => { delete ctx.por; delete ctx.ordem; ctx.lim = 0; desenhar(); },
+  verSituacao: el => ir("acervo", {sit: el.dataset.v}),
   abrirCategoria: el => ir("acervo", {cat: el.dataset.v}),
   exportarProducao: () => { if(!ehDev()) return; const p = ctx.per||"tudo";
     exportarPlanilha(linhasProducao(p), "livros-por-pessoa-" + (PERIODOS.find(x=>x[0]===p)||["",""])[1]); },
@@ -5262,8 +5378,11 @@ const ACOES = {
       ctx.escolas = await listarEscolas(); desenhar(); avisar("Escola removida da lista.");
     }catch(e){ avisar("Não consegui excluir.", "erro"); }
   },
+  enviarCodigo: el => window.open("https://wa.me/?text=" + encodeURIComponent(`Acesso da direção e da coordenação à biblioteca da escola ${el.dataset.n}:\n\n1. Abra https://${ENDERECO}/\n2. Toque em Criar conta e escolha diretor(a) ou coordenador(a).\n3. Escolha a escola e digite o código ${codigoDirecao(el.dataset.n)}\n\nO acesso é só para consulta.`), "_blank"),
   aprovar: el => mudarUsuario(el.dataset.u, {aprovado:true}),
   promover: el => mudarUsuario(el.dataset.u, {papel:"admin"}),
+  virarDirecao: el => { if(confirm("Deixar " + el.dataset.n + " com acesso só de consulta?\n\nPara diretor e coordenador: vê os livros e não altera nada.")) mudarUsuario(el.dataset.u, {papel:"aluno", cargo:"Direção"}); },
+  virarAuxiliar: el => { if(confirm("Deixar " + el.dataset.n + " cadastrar, editar e emprestar livros?")) mudarUsuario(el.dataset.u, {papel:"auxiliar", cargo:""}); },
   bloquear: el => { if(confirm("Bloquear o acesso desta pessoa?")) mudarUsuario(el.dataset.u, {aprovado:false}); },
   excluirUsuario: async el => {
     if(!ehDev()){ avisar("Só o desenvolvedor pode excluir cadastros.", "erro"); return; }
@@ -5330,6 +5449,7 @@ const ACOES = {
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-acao]");
   if(!el) return;
+  if(ehDirecao() && !ACOES_DIRECAO.includes(el.dataset.acao)){ e.preventDefault(); avisar("Seu acesso é só para consulta.", "erro"); return; }
   const f = ACOES[el.dataset.acao];
   if(f){ e.preventDefault(); f(el); }
 });
@@ -5692,11 +5812,11 @@ document.addEventListener("change", async e => {
     if(!perfil.aprovado){ USUARIO = perfil; tela = "pendente"; desenhar(); USUARIO = perfil; return; }
     USUARIO = perfil;
     try{ await carregarTudo(); }catch(e){ avisar("Não consegui carregar os dados. Verifique a internet.", "erro"); }
-    if(tela==="entrar" || tela==="pendente" || tela==="abrindo") tela = ehAluno() ? "catalogo" : "inicio";
+    if(tela==="entrar" || tela==="pendente" || tela==="abrindo"){ tela = ehAluno() ? "catalogo" : "inicio"; window.scrollTo(0,0); }
     desenhar();
     if(ehAdmin()) carregarUsuarios();
     if(ehDev()) carregarPanorama();
-    if(!EH_IOS && "Notification" in window && Notification.permission === "default"){
+    if(!ehDirecao() && !EH_IOS && "Notification" in window && Notification.permission === "default"){
       setTimeout(() => { try{ const p = Notification.requestPermission(); if(p && p.catch) p.catch(()=>{}); }catch(e){} }, 2500);
     }
   });
