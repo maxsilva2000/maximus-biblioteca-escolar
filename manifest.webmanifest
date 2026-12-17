@@ -11,25 +11,25 @@
   "theme_color": "#0A0B0D",
   "icons": [
     {
-      "src": "icone-biblioteca-192.png",
+      "src": "icone-livro-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icone-biblioteca-512.png",
+      "src": "icone-livro-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icone-biblioteca-192.png",
+      "src": "icone-livro-redondo-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icone-biblioteca-512.png",
+      "src": "icone-livro-redondo-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

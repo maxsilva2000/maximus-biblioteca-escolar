@@ -3,9 +3,9 @@
    para o aplicativo abrir mesmo com a rede ruim e para as atualizações chegarem
    sem precisar limpar nada no celular. */
 
-const CACHE = "maximus-biblioteca-v16";
+const CACHE = "maximus-biblioteca-v17";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
-  "./marca.png", "./icone-biblioteca-192.png", "./icone-biblioteca-512.png"];
+  "./marca.png", "./icone-livro-192.png", "./icone-livro-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
