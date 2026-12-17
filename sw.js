@@ -3,7 +3,7 @@
    para o aplicativo abrir mesmo com a rede ruim e para as atualizações chegarem
    sem precisar limpar nada no celular. */
 
-const CACHE = "maximus-biblioteca-v18";
+const CACHE = "maximus-biblioteca-v19";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./marca.png", "./escudo-biblioteca-192.png", "./escudo-biblioteca-512.png"];
 
