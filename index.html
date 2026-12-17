@@ -1053,7 +1053,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-2";
+const VERSAO = "2026.12.17-3";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -3328,12 +3328,12 @@ TELAS.ajustes = () => ehAluno() ? `
   </div>
 
   <div class="cartao"><h2>Logomarca</h2>
-    <p class="rot" style="margin-top:0">O aplicativo usa o brasão Máximus. Você pode trocar por outra imagem,
+    <p class="rot" style="margin-top:0">O aplicativo usa o símbolo Máximus. Você pode trocar por outra imagem,
     que passa a aparecer no topo, na tela inicial e nas etiquetas.</p>
-    <div style="text-align:center;margin-bottom:12px">${marcaImg("width:110px;height:110px;object-fit:contain")}</div>
+    <div style="text-align:center;margin-bottom:12px;background:var(--topo);border-radius:14px;padding:16px">${marcaImg("width:110px;height:110px;object-fit:contain")}</div>
     <input type="file" accept="image/*" id="arqLogo" hidden>
     <div class="linhab"><button class="btn mini" data-acao="escolherLogo">Enviar logomarca</button>
-      ${S.cfg.logo?`<button class="btn mini sec" data-acao="tirarLogo">Voltar ao brasão Máximus</button>`:""}</div>
+      ${S.cfg.logo?`<button class="btn mini sec" data-acao="tirarLogo">Voltar ao símbolo Máximus</button>`:""}</div>
   </div>
 
   <div class="cartao"><h2>Identificação por foto da capa</h2>
@@ -4239,7 +4239,7 @@ const ACOES = {
   },
   ativarAvisos: () => pedirNotificacao(),
   escolherLogo: () => $("#arqLogo").click(),
-  tirarLogo: async () => { S.cfg.logo = ""; await salvarCfg(); desenhar(); avisar("Voltamos ao brasão Máximus."); },
+  tirarLogo: async () => { S.cfg.logo = ""; await salvarCfg(); desenhar(); avisar("Voltamos ao símbolo Máximus."); },
   escolherPlanilha: () => $("#arqPlanilha").click(),
   modelo: () => exportarPlanilha([{Titulo:"O Pequeno Príncipe", Autor:"Antoine de Saint-Exupéry", Editora:"Agir",
     Ano:2015, ISBN:"9788522008731", Edicao:"2a", Categoria:"Infantojuvenil", Paginas:96, Exemplares:3,
