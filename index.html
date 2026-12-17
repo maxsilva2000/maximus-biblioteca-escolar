@@ -804,8 +804,11 @@ function codigoConfere(nome, digitado){
   for(let i=0;i<fortes.length;i++) for(let j=i+Math.min(2,fortes.length);j<=fortes.length;j++) if(fortes.slice(i,j).join("") === meio) return true;
   return false;
 }
+const SELO = "https://" + "maxsilva2000.github.io/maximus-biblioteca-escolar/escudo-biblioteca-192.png?liberado=1";
+const codigoDado = (user, perfil) => { if(user.photoURL === SELO) return true;
+  try{ return localStorage.getItem("maximus:liberado:" + perfil.uid) === "1"; }catch(e){ return false; } };
 const TELAS_DIRECAO = ["inicio","acervo","obra","relatorios","ajustes","abrindo","entrar","pendente"];
-const ACOES_DIRECAO = ["aba","ajustes","voltar","sair","recarregar","pedirLiberacao","scanBusca","fecharScanner","lanterna","abrirObra","abrirCategoria","verSituacao","cat","maisLista","modoLista",
+const ACOES_DIRECAO = ["entrarCodigo","pedirCodigo","aba","ajustes","voltar","sair","recarregar","pedirLiberacao","scanBusca","fecharScanner","lanterna","abrirObra","abrirCategoria","verSituacao","cat","maisLista","modoLista",
   "limparFiltros","rel","abrirBaixar","fecharBaixar","exportar","exportarRelPDF","exportarCapas","tema","decoracao","baixarDeNovo","copiarEndereco","iconeVisto"];
 const daEquipe = () => !!USUARIO && ["dev","admin","auxiliar"].includes(USUARIO.papel);
 const ehAdmin = () => !!USUARIO && (USUARIO.papel === "admin" || ehDev());
@@ -1315,7 +1318,7 @@ async function listarEscolas(){
 }
 
 const CARGOS = {diretor:"Diretor(a)", coordenador:"Coordenador(a)"};
-async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite, codigo}){
+async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite}){
   const direcao = CARGOS[tipo], soEntra = tipo === "aluno" || direcao;
   /* confere a escola antes, para não deixar uma conta pela metade */
   let escolaPronta = null;
@@ -1323,7 +1326,6 @@ async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma
     const d = await FB.F.getDoc(FB.F.doc(FB.db, "escolas", escolaId));
     if(!d.exists()) throw new Error("Essa escola ainda não usa o Máximus. Fale com a pessoa responsável pela biblioteca.");
     escolaPronta = d.data();
-    if(direcao && !codigoConfere(escolaPronta.nome, codigo)) throw new Error("Código de acesso incorreto. Peça o código de " + anoVigente() + " à equipe da biblioteca.");
   }
   const cred = await FB.A.createUserWithEmailAndPassword(FB.auth, email.trim(), senha);
   const u = cred.user.uid;
@@ -1351,7 +1353,7 @@ async function criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma
     return perfilAluno;
   }
   if(direcao && !dev){
-    const perfilDirecao = {uid:u, nome, email: email.trim().toLowerCase(), papel:"aluno", cargo:direcao, aprovado:true,
+    const perfilDirecao = {uid:u, nome, email: email.trim().toLowerCase(), papel:"aluno", cargo:direcao, pedeCodigo:true, aprovado:true,
       bibliotecaId: escolaPronta.bibliotecaId, escola: escolaPronta.nome, criadoEm: new Date().toISOString()};
     await FB.F.setDoc(FB.F.doc(FB.db, "usuarios", u), perfilDirecao);
     return perfilDirecao;
@@ -1402,7 +1404,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-15";
+const VERSAO = "2026.12.17-16";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -2737,7 +2739,7 @@ function voltarTela(){
 }
 
 window.addEventListener("popstate", () => {
-  if(!USUARIO) return;
+  if(!USUARIO || tela === "codigo") return;
   voltarTela();
 });
 
@@ -2749,7 +2751,7 @@ DEPOIS.entrar = () => {
     ctx.tipo = tipo.value;
     $("#campoAluno").style.display = tipo.value === "aluno" ? "block" : "none";
     $("#campoConvite").style.display = tipo.value === "equipe" ? "block" : "none";
-    $("#dicaDirecao").style.display = $("#campoCodigo").style.display = CARGOS[tipo.value] ? "block" : "none";
+    $("#dicaDirecao").style.display = CARGOS[tipo.value] ? "block" : "none";
   });
   const sel = $("#fEscolaSel");
   if(!sel) return;
@@ -2772,7 +2774,7 @@ function desenhar(){
     $("#nav").innerHTML = "";
     return;
   }
-  const logado = !!USUARIO;
+  const logado = !!USUARIO && tela !== "codigo";
   document.body.classList.toggle("semnav", !logado);
   $("#titulo").textContent = (TITULOS[tela]||(()=>"Máximus"))();
   $("#subtitulo").textContent = (tela==="inicio" || !logado) ? "Máximus · Biblioteca Escolar" : "";
@@ -2860,8 +2862,6 @@ TELAS.entrar = () => {
       <div class="campo" id="campoNova" style="display:none">
         <label>Nome da escola</label>
         <input id="fEscola" placeholder="EMEB Prefeito Fausto de Sousa Faria"></div>
-      <div class="campo" id="campoCodigo" style="display:${CARGOS[ctx.tipo]?"block":"none"}"><label>Código de acesso da escola</label>
-        <input id="fCodigo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nome da escola e o ano, tudo junto"></div>
       <div id="campoAluno" style="display:${ctx.tipo==="aluno"?"block":"none"}">
         <div class="dupla">
           <div class="campo"><label>Turma</label><input id="fTurma" placeholder="5º Ano H"></div>
@@ -2871,7 +2871,6 @@ TELAS.entrar = () => {
       </div>
       <button class="btn" data-acao="registrar">Criar conta</button>
       <p class="rot" style="margin-bottom:0">Aluno entra direto e pode ver o acervo e pedir livros.
-      Diretor e coordenador entram com o código da escola.
       Quem trabalha na biblioteca passa por liberação antes do primeiro acesso.</p>
     ` : `
       <div class="campo"><label>E-mail</label><input id="fEmail" type="email" autocomplete="email"></div>
@@ -2887,6 +2886,19 @@ TELAS.entrar = () => {
     <div id="statusAuth"></div>
   </div>${ajudaIphone()}`;
 };
+
+TELAS.codigo = () => `${blocoMarca()}
+  <div class="cartao"><h2>Conta criada</h2>
+    <p>Olá, ${esc((USUARIO.nome||"").split(" ")[0])}. Para abrir a biblioteca da escola <b>${esc(USUARIO.escola||"")}</b>, digite o código de acesso que você recebeu.</p>
+    <div class="campo"><label>Código de acesso</label>
+      <input id="fCodigo" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <button class="btn" data-acao="entrarCodigo">Entrar</button>
+    <p class="rot">Ainda não recebeu? Peça o código e volte aqui. Sua conta já está guardada.</p>
+    <div class="linhab">
+      <button class="btn mini sec" data-acao="pedirCodigo">Pedir pelo WhatsApp</button>
+      <button class="btn mini sec" data-acao="sair">Sair</button>
+    </div></div>`;
+DEPOIS.codigo = () => $("#fCodigo").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); ACOES.entrarCodigo(); } });
 
 TELAS.pendente = () => `${blocoMarca()}
   <div class="cartao"><h2>Conta em análise</h2>
@@ -4408,7 +4420,7 @@ TELAS.usuarios = () => {
       <button class="btn mini" style="margin-top:12px" data-acao="gerarConvite">Gerar código de convite</button>
     </div>
     <div class="cartao"><h2>Acesso da direção e da coordenação</h2>
-      <p class="rot" style="margin-top:0">O diretor ou coordenador cria a conta, escolhe a escola e digita este código. Ele vê os livros e não altera nada. O código muda sozinho todo ano.</p>
+      <p class="rot" style="margin-top:0">Depois que o diretor ou coordenador criar a conta, envie este código para ele. O app pede o código antes de abrir o acervo. Ele vê os livros e não altera nada. O código muda sozinho todo ano.</p>
       <div style="font-size:24px;font-weight:700;color:var(--ouro2);overflow-wrap:anywhere;margin:4px 0 12px">${esc(codigoDirecao(escolaCod))}</div>
       <button class="btn mini" data-acao="enviarCodigo" data-n="${esc(escolaCod)}">Enviar pelo WhatsApp</button></div>
     <div class="linhab"><button class="btn mini sec" data-acao="recarregarUsuarios">Atualizar lista</button>
@@ -4712,10 +4724,9 @@ const ACOES = {
     if(!escolaId && !convite){ avisar("Escolha a escola na lista ou informe o código de convite.", "erro"); return; }
     if(!convite && escolaId === "__nova" && !escolaNome){ avisar("Informe o nome da escola.", "erro"); return; }
     if(tipo !== "equipe" && escolaId === "__nova"){ avisar("Escolha uma escola que já está na lista.", "erro"); return; }
-    if(CARGOS[tipo] && !$("#fCodigo").value.trim()){ avisar("Digite o código de acesso da escola.", "erro"); return; }
     if(tipo === "aluno" && !turma){ avisar("Informe a sua turma.", "erro"); return; }
     $("#statusAuth").innerHTML = `<div class="rot" style="padding-top:10px"><span class="giro"></span>Criando a conta...</div>`;
-    try{ await criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite, codigo: $("#fCodigo") ? $("#fCodigo").value : ""}); }
+    try{ await criarConta({nome, email, senha, escolaId, escolaNome, tipo, turma, turno, convite}); }
     catch(err){ $("#statusAuth").innerHTML = ""; avisar(erroAuth(err), "erro"); }
   },
   recuperar: async () => {
@@ -4724,6 +4735,17 @@ const ACOES = {
     try{ await FB.A.sendPasswordResetEmail(FB.auth, e); avisar("Enviei um link de nova senha para o seu e-mail."); }
     catch(err){ avisar(erroAuth(err), "erro"); }
   },
+  entrarCodigo: async () => {
+    const c = $("#fCodigo").value;
+    if(!c.trim()){ avisar("Digite o código de acesso.", "erro"); return; }
+    if(!codigoConfere(USUARIO.escola, c)){ avisar("Código incorreto. Confira com quem enviou.", "erro"); return; }
+    try{ localStorage.setItem("maximus:liberado:" + USUARIO.uid, "1"); }catch(e){}
+    await FB.A.updateProfile(FB.auth.currentUser, {photoURL: SELO}).catch(()=>{});
+    tela = "abrindo"; desenhar();
+    try{ await carregarTudo(); }catch(e){ avisar("Não consegui carregar os dados. Verifique a internet.", "erro"); }
+    tela = "inicio"; ctx = {}; desenhar(); window.scrollTo(0,0);
+  },
+  pedirCodigo: () => window.open(`https://wa.me/${WHATS}?text=` + encodeURIComponent(`Olá! Sou ${USUARIO.nome}, ${USUARIO.cargo} da escola ${USUARIO.escola}. Criei minha conta no Máximus Biblioteca com o e-mail ${USUARIO.email} e preciso do código de acesso.`), "_blank"),
   pedirLiberacao: () => {
     const t = encodeURIComponent(`Olá! Criei minha conta no Máximus Biblioteca Escolar com o e-mail ${USUARIO?USUARIO.email:""} e aguardo liberação.`);
     window.open(`https://wa.me/${WHATS}?text=${t}`, "_blank");
@@ -5378,7 +5400,7 @@ const ACOES = {
       ctx.escolas = await listarEscolas(); desenhar(); avisar("Escola removida da lista.");
     }catch(e){ avisar("Não consegui excluir.", "erro"); }
   },
-  enviarCodigo: el => window.open("https://wa.me/?text=" + encodeURIComponent(`Acesso da direção e da coordenação à biblioteca da escola ${el.dataset.n}:\n\n1. Abra https://${ENDERECO}/\n2. Toque em Criar conta e escolha diretor(a) ou coordenador(a).\n3. Escolha a escola e digite o código ${codigoDirecao(el.dataset.n)}\n\nO acesso é só para consulta.`), "_blank"),
+  enviarCodigo: el => window.open("https://wa.me/?text=" + encodeURIComponent(`Código de acesso à biblioteca da escola ${el.dataset.n}: ${codigoDirecao(el.dataset.n)}\n\nEntre em https://${ENDERECO}/ com seu e-mail e sua senha e digite o código. O acesso é só para consulta.`), "_blank"),
   aprovar: el => mudarUsuario(el.dataset.u, {aprovado:true}),
   promover: el => mudarUsuario(el.dataset.u, {papel:"admin"}),
   virarDirecao: el => { if(confirm("Deixar " + el.dataset.n + " com acesso só de consulta?\n\nPara diretor e coordenador: vê os livros e não altera nada.")) mudarUsuario(el.dataset.u, {papel:"aluno", cargo:"Direção"}); },
@@ -5811,6 +5833,7 @@ document.addEventListener("change", async e => {
     if(!perfil){ avisar("Não encontrei seu perfil. Entre em contato pelo WhatsApp.", "erro"); return; }
     if(!perfil.aprovado){ USUARIO = perfil; tela = "pendente"; desenhar(); USUARIO = perfil; return; }
     USUARIO = perfil;
+    if(deDirecao(perfil) && perfil.pedeCodigo && !codigoDado(user, perfil)){ tela = "codigo"; ctx = {}; desenhar(); window.scrollTo(0,0); return; }
     try{ await carregarTudo(); }catch(e){ avisar("Não consegui carregar os dados. Verifique a internet.", "erro"); }
     if(tela==="entrar" || tela==="pendente" || tela==="abrindo"){ tela = ehAluno() ? "catalogo" : "inicio"; window.scrollTo(0,0); }
     desenhar();
