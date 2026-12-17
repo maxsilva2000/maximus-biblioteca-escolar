@@ -483,6 +483,109 @@ nav button.on:before{content:"";position:absolute;top:0;left:22%;right:22%;heigh
  nav button.on:before{left:0;right:auto;top:20%;bottom:20%;width:3px;height:auto;border-radius:0 4px 4px 0}}
 @media(min-width:1000px) and (max-width:1399px){.tile{font-size:14px}}
 @media print{.etiqueta *{font-family:Georgia,serif}}
+
+/* ---------- ícones maiores e telas de lista ---------- */
+.svg{stroke-width:2}
+.btn .svg{width:22px;height:22px}.chip .svg{width:17px;height:17px}.chip{display:inline-flex;align-items:center;gap:6px}
+nav button{font-size:clamp(9.5px,2.75vw,11.5px);color:var(--ouroTopo);opacity:1;padding:8px 0 9px}
+nav button .svg{width:28px;height:28px;margin:0 auto 3px;stroke-width:2;padding:3px 0;box-sizing:content-box;height:24px;border-radius:14px;transition:background-color .2s}
+nav button:not(.on) span{color:var(--softTopo)}
+nav button.on .svg{background:var(--ouroTopo);color:#17120A;padding:3px 13px}
+nav button.on:before{display:none}
+.tile{min-height:112px;padding:14px 12px;font-size:14px}
+.tile .svg{box-sizing:border-box;width:48px;height:48px;padding:10px;border-radius:13px;background:var(--ouro2);color:var(--btnTxt);stroke-width:2.1}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.duo .tile{flex-direction:row;align-items:center;justify-content:flex-start;min-height:76px}
+.vazio .svg{width:44px;height:44px;margin:0 auto 10px;color:var(--ouro2)}.vazio p{margin:0 0 14px}
+.alerta{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--erroBorda);background:var(--erroFundo);color:var(--erroTexto);border-radius:14px;padding:14px;margin-bottom:12px;font-size:13.5px;line-height:1.4;cursor:pointer}
+.alerta b{display:block;font-size:15px}.alerta .svg{width:32px;height:32px;flex:0 0 auto}
+
+.buscaGrande{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--forte);border-radius:16px;padding:6px 6px 6px 14px;margin-bottom:12px;min-height:58px}
+.buscaGrande:focus-within{border-color:var(--ouro2);box-shadow:0 0 0 1px var(--ouro2)}
+.buscaGrande>.svg{color:var(--ouro2);width:26px;height:26px;flex:0 0 auto}
+.buscaGrande input{border:0;background:none;padding:10px 0;font-size:17px;min-width:0;flex:1;outline:0!important}
+.buscaGrande button{border:0;background:var(--ouro2);color:var(--btnTxt);border-radius:11px;min-height:46px;min-width:50px;padding:0 14px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.buscaGrande button .svg{width:27px;height:27px}
+input::placeholder,textarea::placeholder{color:var(--soft);opacity:.8}
+
+.controles{display:flex;gap:8px;margin-bottom:6px;align-items:stretch}
+.escolha{flex:1;min-width:0;position:relative;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:7px 12px 6px}
+.escolha span{display:block;font-size:12px;color:var(--soft)}
+.escolha select{border:0;background:none;padding:0;font-size:15px;font-weight:600;min-width:0;width:100%;text-overflow:ellipsis}.escolha option{background:var(--card2);color:var(--texto)}
+.escolha:focus-within{border-color:var(--ouro2)}.escolha select:focus-visible{outline:0}
+.troca{display:flex;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:4px}
+.troca button{border:0;background:none;color:var(--soft);width:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.troca button.on{background:var(--ouro2);color:var(--btnTxt)}
+.chip i{font-style:normal;opacity:.7;font-size:12px}
+.cabLista{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 12px;font-size:14px;color:var(--soft)}.cabLista b{color:var(--texto)}
+.cabLista button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--ouro2);font-weight:600;font-size:14px;padding:8px 0;cursor:pointer}.cabLista .svg{width:20px;height:20px}
+
+.grade#livros{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px}
+.livro{border:0;background:none;color:inherit;text-align:left;padding:0;cursor:pointer;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 230px}
+.livroCapa{position:relative;display:block;margin-bottom:8px}
+.capa-x{width:100%;height:auto;aspect-ratio:2/3;border-radius:5px 9px 9px 5px;border:0;display:flex;box-shadow:0 6px 16px rgba(0,0,0,.32);font-size:15px}
+img.capa-x{display:block}
+.livroCapa>b{position:absolute;top:7px;right:7px;min-width:25px;height:25px;border-radius:13px;background:rgba(10,6,8,.82);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.livro strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--serifa);font-size:15.5px;line-height:1.2;font-weight:600}
+.livro small{display:block;font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.sit{font-style:normal;font-size:11.5px;font-weight:700;border-radius:20px;padding:3px 9px;color:#10130F}
+.sit-disponivel{background:#8FD6AC}.sit-emprestado{background:#A9C6F2}.sit-atrasado{background:#F59C89}.sit-reservado{background:#EBCB86}
+.livroCapa .sit{position:absolute;left:7px;bottom:7px}.livroCapa .sit-disponivel{display:none}
+
+.linhaLivro{display:flex;align-items:center;gap:14px;width:100%;border:0;border-bottom:1px solid var(--linha);background:none;color:inherit;text-align:left;padding:12px 0;content-visibility:auto;contain-intrinsic-size:auto 112px}
+button.linhaLivro{cursor:pointer}.linhaLivro:last-child{border-bottom:0}
+.linhaLivro>.svg{width:20px;height:20px;color:var(--soft);flex:0 0 auto}
+.linhaLivro .info{flex:1;min-width:0}.linhaLivro strong{display:block;font-family:var(--serifa);font-size:17.5px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.linhaLivro small{display:block;font-size:13.5px;color:var(--soft);margin-top:3px}
+.linhaLivro .rodapeLinha{display:flex;align-items:center;gap:8px;margin-top:6px}
+.capa-l{width:62px;height:90px;border-radius:4px 7px 7px 4px;border:0}
+.regs{display:flex!important;flex-wrap:wrap;gap:5px;margin-top:6px!important}.regs i{font-style:normal;font-size:12.5px;font-weight:600;border-radius:6px;padding:2px 7px;background:var(--card2);color:var(--ouro2)}
+.bolaIcone{width:48px;height:48px;border-radius:50%;background:var(--ouro2);color:var(--btnTxt);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.fimLista{height:1px}
+
+.relTipos{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:0 14px;scroll-snap-type:x proximity}.relTipos::-webkit-scrollbar{display:none}
+.relTipos button{flex:0 0 104px;scroll-snap-align:center;display:flex;flex-direction:column;gap:10px;justify-content:space-between;text-align:left;border:1px solid var(--linha);background:var(--card);color:var(--texto);border-radius:14px;padding:12px;min-height:104px;font-size:13px;line-height:1.2;font-weight:600;cursor:pointer}
+.relTipos .svg{width:30px;height:30px;color:var(--ouro2)}
+.relTipos button.on{background:var(--ouro2);color:var(--btnTxt);border-color:transparent}.relTipos button.on .svg{color:inherit}
+.relHeroi{display:flex;align-items:center;justify-content:space-between;gap:12px}.relHeroi .total{font-size:46px}.relHeroi .total small{display:block;margin:6px 0 0;font-size:16px}
+.baixar{border:0;background:var(--ouroTopo);color:#17120A;border-radius:16px;min-width:88px;padding:13px 12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}.baixar .svg{width:32px;height:32px}.baixar[disabled]{opacity:.4}
+.relCorpo{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:4px 16px}
+.grupo{border-bottom:1px solid var(--linha)}.grupo:last-child{border-bottom:0}
+.grupo summary,.barraCat{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:baseline;padding:15px 0;cursor:pointer;list-style:none;font-family:var(--serifa);font-size:18px;font-weight:600}
+.grupo summary::-webkit-details-marker{display:none}.grupo summary span,.barraCat span{overflow-wrap:anywhere}.grupo summary b,.barraCat b{font-size:21px;color:var(--ouro2)}
+.barraCat{width:100%;border:0;border-bottom:1px solid var(--linha);background:none;color:inherit;text-align:left}.barraCat:last-child{border-bottom:0}
+.grupo em,.barraCat em{grid-column:1/3;height:7px;border-radius:4px;background:var(--linha);overflow:hidden}.grupo em i,.barraCat em i{display:block;height:100%;background:var(--ouro);border-radius:4px}
+.grupo>div{padding:0 0 8px 12px;border-left:3px solid var(--ouro);margin-bottom:12px}.maisGrupo{margin-top:8px}
+.folhaBaixo{position:fixed;inset:0;z-index:55}.folhaBaixo .fundo{position:absolute;inset:0;background:rgba(0,0,0,.6);animation:some .2s}
+.painelBaixo{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));animation:vem .28s cubic-bezier(.2,.8,.3,1)}
+.painelBaixo>button:not(.btn){display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:1px solid var(--linha);background:var(--card2);color:var(--texto);border-radius:14px;padding:14px;margin-bottom:8px;cursor:pointer}
+.painelBaixo>button:not(.btn) .svg{box-sizing:border-box;width:48px;height:48px;padding:10px;border-radius:12px;background:var(--ouro2);color:var(--btnTxt);flex:0 0 auto}
+.painelBaixo strong{display:block;font-size:16px}.painelBaixo small{font-size:13px;color:var(--soft)}
+@keyframes vem{from{transform:translateY(60%)}}@keyframes some{from{opacity:0}}
+
+.visor{display:flex;flex-direction:column;align-items:center;width:100%;border:1px solid var(--fio);border-radius:20px;background:var(--topo);color:var(--softTopo);padding:26px 18px 22px;margin-bottom:10px;font-size:14px;line-height:1.45;cursor:pointer}
+.visor strong{font-family:var(--serifa);font-size:26px;line-height:1.15;color:var(--ouroTopo);margin:18px 0 5px}
+.mira4{position:relative;width:148px;height:148px;display:flex;align-items:center;justify-content:center;color:var(--ouroTopo)}.mira4 .svg{width:78px;height:78px;stroke-width:1.5}
+.mira4 i{position:absolute;width:32px;height:32px;border:4px solid var(--ouroTopo)}
+.mira4 i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:14px 0 0}.mira4 i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+.mira4 i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 14px}.mira4 i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 14px}
+.mira4 em{position:absolute;left:12px;right:12px;height:3px;border-radius:2px;background:#EF806B;top:16px;animation:varre 2.4s ease-in-out infinite alternate}
+@keyframes varre{to{transform:translateY(113px)}}
+.fotosTiradas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.manual summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:16px;margin-bottom:12px;font-family:var(--serifa);font-size:19px;font-weight:700;color:var(--ouro2)}
+.manual summary::-webkit-details-marker{display:none}.manual summary span{flex:1}.manual summary .svg:last-child{transition:transform .2s}.manual[open] summary .svg:last-child{transform:rotate(90deg)}
+.capaVazia .svg{width:48px;height:48px}
+.salvarFixo{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;background:var(--card);border:1px solid var(--fio);border-radius:16px;padding:9px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.salvarFixo[hidden]{display:none}.salvarFixo .btn{min-width:0;padding:14px 8px;font-size:14.5px}
+#impressao{display:none}
+@media(min-width:1000px){.grade#livros{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:26px 20px}#livros.lista{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.salvarFixo{bottom:16px}
+ nav button .svg{margin:0;width:26px}nav button{font-size:15px}nav button.on .svg{padding:3px 8px}.relTipos{flex-wrap:wrap;margin:0 0 12px;padding:0}.grade:not(#livros){grid-template-columns:repeat(6,1fr)}}
+@media(prefers-reduced-motion:reduce){.mira4 em,.painelBaixo,.folhaBaixo .fundo{animation:none}}
+@media print{body.imprimindo>*:not(#impressao){display:none!important}body.imprimindo #impressao{display:block;font-family:Arial,sans-serif;font-size:9pt;color:#111}
+ #impressao h1{font-size:15pt;margin:0}#impressao p{margin:2px 0 8px;color:#444}#impressao table{font-size:8pt}#impressao th{color:#111;border-bottom:1.5px solid #111;font-size:8pt}#impressao td{padding:3px 5px;color:#111}#impressao thead{display:table-header-group}}
+#app:has(.folhaBaixo:not([hidden])){z-index:56}
+.livro{display:flex;flex-direction:column;justify-content:flex-start}.livroCapa{width:100%}
+.tile .svg{flex:0 0 48px}
 </style>
 </head>
 <body>
@@ -564,6 +667,24 @@ const TRACOS = {
   etiqueta:'<path d="M4 4h7.500L20 12.500 12.500 20 4 11.500z"/><circle cx="8" cy="8" r="1.200"/>',
   equipe:'<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.3-4 3-6 6.500-6s6.200 2 6.500 6M15.500 5.300a3.500 3.500 0 0 1 0 6.400M17.500 14.500c2.400.6 3.800 2.500 4 5.500"/>',
   raio:'<path d="M13 3 5 13.500h6L10 21l8.500-11H12z"/>',
+  camera:'<path d="M3.500 8h4L9.500 5h5l2 3h4v11.500h-17z"/><circle cx="12" cy="13.200" r="3.700"/>',
+  imagem:'<path d="M4 5h16v14H4zM4 16l4.500-4.500 4 4 2.500-2.500 5 4.500"/><circle cx="15.500" cy="9" r="1.300"/>',
+  lapis:'<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>',
+  grade:'<path d="M4 4h7v7H4zM13.500 4h7v7h-7zM4 13.500h7v7H4zM13.500 13.500h7v7h-7z"/>',
+  lista:'<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/>',
+  baixar:'<path d="M12 4v11M7.500 11 12 15.500 16.500 11M4.500 20h15"/>',
+  planilha:'<path d="M4 4.500h16v15H4zM4 9.500h16M4 14.500h16M10 4.500v15"/>',
+  pdf:'<path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/>',
+  pedido:'<path d="M4 5h16v11h-8l-4.500 4v-4H4zM8 9h8M8 12.500h5"/>',
+  globo:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>',
+  fechar:'<path d="M6 6l12 12M18 6 6 18"/>',
+  brilho:'<path d="M12 3.500l2 6 6 2.500-6 2.500-2 6-2-6-6-2.500 6-2.500z"/>',
+  pagina:'<path d="M6 3.500h8l4 4v13H6zM9 11h6M9 14.500h6"/>',
+  alerta:'<path d="M12 4 21 19.500H3zM12 10v4.500M12 17h.01"/>',
+  pessoa:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.4-4.500 3.400-6.500 7.500-6.500s7.100 2 7.500 6.500"/>',
+  relogio:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.500l3.500 2"/>',
+  certo:'<circle cx="12" cy="12" r="8.500"/><path d="M8 12.500l2.700 2.700L16 9.500"/>',
+  seta:'<path d="M9 5l7 7-7 7"/>',
   ajustes:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'
 };
 const ico = n => `<svg class="svg" viewBox="0 0 24 24" aria-hidden="true">${TRACOS[n]||""}</svg>`;
@@ -657,10 +778,31 @@ async function limpar(loja){ const s = await FB.F.getDocs(refCol(loja)); await P
 
 const S = { obras:[], alunos:[], emprestimos:[], pedidos:[],
   cfg:{escola:"Biblioteca escolar", prazo:7, proxReg:1, apiKey:"", geminiKey:"", categoriasExtras:[], geminiModelo:"gemini-2.0-flash-lite", groqKey:"", openrouterKey:"", openrouterModelo:"meta-llama/llama-3.3-70b-instruct:free", cfAccount:"", cfToken:"", logo:""} };
+const CFG_PADRAO = JSON.stringify(S.cfg);
+let bibNome = "";
 let tela = "inicio", ctx = {};
 
 const refCfg = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "config");
-const salvarCfg = () => FB.F.setDoc(refCfg(), S.cfg);
+/* Salva os ajustes sem tocar no contador de registros: antes, qualquer ajuste salvo
+   num aparelho desatualizado fazia a numeração voltar. */
+const salvarCfg = comNumero => {
+  const d = Object.assign({}, S.cfg);
+  if(!comNumero) delete d.proxReg;
+  return FB.F.setDoc(refCfg(), d, {merge:true});
+};
+const proximoReg = () => Math.max(inteiro(S.cfg.proxReg, 1), maiorRegistro() + 1);
+/* Reserva os números no servidor, numa operação única: duas pessoas cadastrando
+   ao mesmo tempo nunca recebem o mesmo registro. */
+async function reservarRegistros(qtd){
+  const n = await FB.F.runTransaction(FB.db, async tx => {
+    const d = await tx.get(refCfg());
+    const n = Math.max(inteiro(d.exists() ? d.data().proxReg : 1, 1), maiorRegistro() + 1);
+    tx.set(refCfg(), {proxReg: n + qtd}, {merge:true});
+    return n;
+  });
+  S.cfg.proxReg = n + qtd;
+  return n;
+}
 
 function ouvirPerfil(){
   escutas.push(FB.F.onSnapshot(FB.F.doc(FB.db, "usuarios", USUARIO.uid), d => {
@@ -716,14 +858,15 @@ function sanearCfg(){
   sincronizarCategorias();
   S.cfg.proxReg = inteiro(S.cfg.proxReg, 1);
   S.cfg.prazo = inteiro(S.cfg.prazo, 7);
-  if(typeof S.cfg.escola !== "string") S.cfg.escola = "Biblioteca escolar";
+  if(!S.cfg.escola || typeof S.cfg.escola !== "string" || S.cfg.escola === "Biblioteca escolar")
+    S.cfg.escola = (visitando() ? bibNome : USUARIO && USUARIO.escola) || "Biblioteca escolar";
 }
 
 async function carregarTudo(){
   const d = await FB.F.getDoc(refCfg());
   if(d.exists()) S.cfg = Object.assign(S.cfg, d.data());
   sanearCfg();
-  if(!d.exists() && daEquipe()) await salvarCfg();
+  if(!d.exists() && daEquipe()) await salvarCfg(true);
   if(daEquipe()){
     S.alunos = await todos("alunos");
     S.emprestimos = await todos("emprestimos");
@@ -910,7 +1053,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17";
+const VERSAO = "2026.12.17-2";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1047,15 +1190,22 @@ function avisar(txt, tipo="ok"){
 
 /* ---------- derivados ---------- */
 /* índices: com milhares de livros, procurar um por um deixava as telas lentas */
-let idxObras = {de:null, mapa:null}, idxEmp = {de:null, mapa:null};
+let idxObras = {de:null, mapa:null, maior:0, repetidos:[]}, idxEmp = {de:null, mapa:null};
 const obraDoRegistro = r => {
   if(idxObras.de !== S.obras){
-    const m = new Map();
-    S.obras.forEach(o => o.exemplares.forEach(x => { if(!m.has(x.registro)) m.set(x.registro, o); }));
-    idxObras = {de:S.obras, mapa:m};
+    const m = new Map(), rep = new Map();
+    let maior = 0;
+    S.obras.forEach(o => o.exemplares.forEach(x => {
+      maior = Math.max(maior, Number(soDigitos(x.registro)) || 0);
+      if(!m.has(x.registro)) m.set(x.registro, o);
+      else rep.set(x.registro, (rep.get(x.registro) || [m.get(x.registro)]).concat(o));
+    }));
+    idxObras = {de:S.obras, mapa:m, maior, repetidos:[...rep]};
   }
   return idxObras.mapa.get(r);
 };
+const maiorRegistro = () => { obraDoRegistro(""); return idxObras.maior; };
+const registrosRepetidos = () => { obraDoRegistro(""); return idxObras.repetidos; };
 
 /* O leitor devolve o código de formas diferentes conforme o aparelho: com os
    asteriscos do Code 39, com espaços, ou sem os zeros da frente. Aqui a gente
@@ -2235,7 +2385,7 @@ const linhaPessoa = (p, i, maior) => `<button class="pessoa ${i===0&&p.titulos?"
     p.planilha?" · "+milhar(p.planilha)+" por planilha":""}` : "Nenhum livro neste período"}${p.email?`<br>${esc(p.email)}`:""}</span></button>`;
 
 TELAS.producao = () => {
-  if(!ehAdmin()) return `<div class="vazio">Só o administrador da biblioteca vê esta tela.</div>`;
+  if(!ehDev()) return `<div class="vazio">Esta tela é só do desenvolvedor.</div>`;
   const per = ctx.per || "tudo", lista = producao(per);
   const total = lista.reduce((s,p)=>s+p.titulos,0), ativos = lista.filter(p=>p.titulos && p.uid).length;
   const cont = {}; S.obras.forEach(o => { const d=String(o.criadoEm||"").slice(0,10); cont[d]=(cont[d]||0)+1; });
@@ -2267,8 +2417,7 @@ TELAS.inicio = () => {
   const cats = Object.entries(cat).sort((a,b)=>b[1]-a[1]).slice(0,8);
   const situ = [["disponíveis",t.disponiveis,"s-disp"],["emprestados",t.emprestados,"s-empr"],["atrasados",t.atrasados,"s-atra"]]
     .concat(t.reservados ? [["reservados",t.reservados,"s-res"]] : []);
-  const lideres = ehAdmin() ? producao("tudo").filter(p=>p.titulos && p.uid).slice(0,3) : [];
-  const meus = ehAdmin() ? 0 : S.obras.filter(o=>o.criadoPor===USUARIO.uid).length;
+  const lideres = ehDev() ? producao("tudo").filter(p=>p.titulos && p.uid).slice(0,3) : [];
   const pendPed = S.pedidos.filter(p=>p.status==="aguardando").length;
   const camp = campanhaAtiva();
 
@@ -2283,6 +2432,8 @@ TELAS.inicio = () => {
     <button class="btn mini sec" style="margin:6px 0 0" data-acao="aba" data-t="emprestimos">Ver</button></div>`:""}
   ${pendPed ? `<div class="aviso" style="margin-bottom:10px"><b>${pendPed}</b> pedido(s) de aluno.
     <button class="btn mini sec" style="margin:6px 0 0" data-acao="aba" data-t="pedidos">Ver pedidos</button></div>`:""}
+  ${ehAdmin() && registrosRepetidos().length ? `<button class="alerta" data-acao="verRepetidos">${ico("alerta")}<span><b>${milhar(registrosRepetidos().length)} ${
+    registrosRepetidos().length===1?"número de registro repetido":"números de registro repetidos"}</b>Livros diferentes com a mesma etiqueta. Toque para ver.</span></button>` : ""}
   ${camp ? `<div class="faixaData" style="margin-bottom:10px"><span class="emoji">${camp[3]}</span>${esc(camp[4])}</div>` : ""}
 
   <section class="heroi">
@@ -2302,9 +2453,9 @@ TELAS.inicio = () => {
     <button class="tile" data-acao="aba" data-t="emprestimos">${ico("emprestimos")}<span>Empréstimos</span></button>
     <button class="tile" data-acao="aba" data-t="alunos">${ico("alunos")}<span>Alunos</span></button>
     <button class="tile" data-acao="aba" data-t="relatorios">${ico("relatorios")}<span>Relatórios</span></button>
-    ${ehAdmin()
+    ${ehDev()
       ? `<button class="tile" data-acao="aba" data-t="producao">${ico("equipe")}<span>Livros por pessoa</span></button>`
-      : `<button class="tile" data-acao="livrosDe" data-u="${esc(USUARIO.uid)}">${ico("equipe")}<span>Meus cadastros (${milhar(meus)})</span></button>`}
+      : `<button class="tile" data-acao="aba" data-t="pedidos">${ico("pedido")}<span>Pedidos dos alunos</span></button>`}
   </div>
 
   ${cats.length?`<div class="cartao"><h2>Na estante</h2>
@@ -2313,7 +2464,7 @@ TELAS.inicio = () => {
       aria-label="${esc(c)}: ${n} livros"><span>${esc(c)}</span><b>${milhar(n)}</b></button>`).join("")}</div>
     <p class="rot" style="margin:10px 0 0">Suas maiores categorias. Toque em uma lombada para ver os livros.</p></div>`:""}
 
-  ${ehAdmin() && lideres.length ? `<div class="cartao"><h2>Quem mais cadastrou</h2>
+  ${lideres.length ? `<div class="cartao"><h2>Quem mais cadastrou</h2>
     ${lideres.map((p,i)=>linhaPessoa(p,i,lideres[0].titulos)).join("")}
     <button class="btn mini sec" style="margin-top:12px" data-acao="aba" data-t="producao">Ver toda a equipe</button></div>` : ""}
 
@@ -2447,30 +2598,25 @@ TELAS.pedidos = () => {
 };
 
 TELAS.cadastro = () => {
-  const f = ctx.form, prox = S.cfg.proxReg;
+  const f = ctx.form, prox = proximoReg();
   const campo = (rot,nome,extra="") => `<div class="campo"><label>${rot}</label>
     <input data-campo="${nome}" value="${esc(f[nome])}" ${extra}></div>`;
   return `
-  <div class="cartao"><h2>1. Identifique o livro</h2>
-    <p class="rot" style="margin-top:0">O caminho mais certeiro é o código de barras da contracapa.</p>
-    <button class="btn" data-acao="capturaAuto" style="margin-bottom:10px">⚡ Modo rápido: apontar e catalogar</button>
-    <p class="rot" style="margin:0 0 10px">A câmera fotografa sozinha quando a capa estiver enquadrada e parada.
-    Se houver código de barras à vista, ele usa o código.</p>
-    <div class="linhab">
-      <button class="btn mini sec" data-acao="scanISBN">📷 Só o código</button>
-      <button class="btn mini sec" data-acao="fotoCapa">🖼️ Escolher imagem</button>
-    </div>
-    <input type="file" accept="image/*" capture="environment" id="arqCapa" hidden>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">${
-      ctx.fotos.map((x,i)=>`<img class="capa" style="width:64px;height:92px" src="${x.thumb}" alt="foto ${i+1}">`).join("")}
-      ${(!ctx.fotos.length && (f.capa||f.capaUrl)) ? `<img class="capa" style="width:70px;height:100px"
-        src="${f.capa||f.capaUrl}" alt="" onerror="this.parentNode.removeChild(this)"><span class="rot">Capa encontrada</span>` : ""}</div>
-    <div class="campo"><label>Ou digite o ISBN ou o título</label>
-      <input id="buscaLivro" placeholder="9788522008731 ou O Pequeno Príncipe"></div>
-    <button class="btn" data-acao="buscarDados">Buscar dados do livro</button>
-    <p class="rot" style="margin-bottom:0">Livro antigo, sem código de barras? Digite o nome aqui e escolha na lista.</p>
-    <div id="statusBusca"></div>
+  <button class="visor" data-acao="capturaAuto">
+    <span class="mira4"><i></i><i></i><i></i><i></i><em></em>${ico("camera")}</span>
+    <strong>Apontar e catalogar</strong>
+    <span>Enquadre a capa ou o código de barras. A câmera captura sozinha.</span>
+  </button>
+  <div class="duo">
+    <button class="tile" data-acao="scanISBN">${ico("cadastro")}<span>Só o código de barras</span></button>
+    <button class="tile" data-acao="fotoCapa">${ico("imagem")}<span>Escolher uma imagem</span></button>
   </div>
+  <input type="file" accept="image/*" capture="environment" id="arqCapa" hidden>
+  <div class="buscaGrande">${ico("busca")}
+    <input id="buscaLivro" placeholder="ISBN ou nome do livro" aria-label="ISBN ou nome do livro">
+    <button data-acao="buscarDados">Buscar</button></div>
+  <div id="statusBusca"></div>
+  ${ctx.fotos.length ? `<div class="fotosTiradas">${ctx.fotos.map((x,i)=>`<img class="capa" src="${x.thumb}" alt="foto ${i+1}">`).join("")}</div>` : ""}
   ${(ctx.resultados && ctx.resultados.length) ? `<div class="cartao">
     <h2>Qual destes é o seu livro?</h2>
     ${ctx.resultados.map((r,i)=>`<button class="item" data-acao="escolherResultado" data-i="${i}">
@@ -2483,7 +2629,9 @@ TELAS.cadastro = () => {
       </span></button>`).join("")}
     <button class="btn sec mini" style="margin-top:10px" data-acao="nenhumResultado">Nenhum destes, preencher à mão</button>
   </div>` : ""}
-  <div class="cartao"><h2>2. Confira e corrija</h2>
+  <details id="manual" class="manual" ${(f.titulo || f.capa || f.capaUrl || ctx.fotos.length || ctx.manual) ? "open" : ""}>
+  <summary>${ico("lapis")}<span>${f.titulo ? "Confira os dados" : "Preencher à mão"}</span>${ico("seta")}</summary>
+  <div class="cartao">
     <div style="text-align:center;margin-bottom:14px">
       ${(f.capa || f.capaUrl)
         ? `<img src="${f.capa || f.capaUrl}" alt="Capa do livro"
@@ -2493,14 +2641,14 @@ TELAS.cadastro = () => {
              <button class="chip" data-acao="tirarCapa">Remover</button>
            </div>`
         : `<div style="width:118px;height:168px;margin:0 auto;border:1.5px dashed var(--forte);border-radius:8px;
-             display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--soft)">📕</div>
-           <p class="rot" style="margin:8px 0 0">Nenhuma base tem a capa deste livro.</p>
+             display:flex;align-items:center;justify-content:center;color:var(--soft)" class="capaVazia">${ico("acervo")}</div>
+           <p class="rot" style="margin:8px 0 0">Ainda sem capa.</p>
            <div class="linhab" style="justify-content:center;margin:8px 0 0">
-             <button class="btn mini" data-acao="fotoDaCapa">📸 Fotografar a capa</button>
+             <button class="btn mini" data-acao="fotoDaCapa">${ico("camera")} Fotografar a capa</button>
              <button class="btn mini sec" data-acao="fotoCapa">Escolher imagem</button>
            </div>`}
       ${temIA() ? `<button class="btn" data-acao="lerPaginaInterna"
-        style="width:100%;margin-top:10px">📷 Ler página interna / CIP</button>
+        style="width:100%;margin-top:10px">${ico("pagina")} Ler página interna</button>
         <div class="rot" style="margin-top:4px">Fotografe a página CIP ou a capa. A IA preenche os campos faltantes.</div>` : ""}
     </div>
     ${campo("Título","titulo")}${campo("Autor","autor")}
@@ -2510,19 +2658,24 @@ TELAS.cadastro = () => {
       ${opcoesCategoria(f.categoria)}</select></div>
     <div class="dupla">${campo("Idioma","idioma",'placeholder="Português"')}${campo("Páginas","paginas")}</div>
     ${temIA() && !f.sinopse ? `<button class="btn mini sec" data-acao="gerarSinopseCadastro"
-      style="margin-bottom:6px">✨ Gerar sinopse com IA</button>` : ""}
+      style="margin-bottom:6px">${ico("brilho")} Gerar sinopse com IA</button>` : ""}
     <div class="campo"><label>Sinopse</label><textarea data-campo="sinopse">${esc(f.sinopse)}</textarea></div>
   </div>
-  <div class="cartao"><h2>3. Onde fica e quantos exemplares</h2>
+  <div class="cartao"><h2>Onde fica e quantos exemplares</h2>
     <div class="dupla">${campo("Estante","estante",'placeholder="03"')}${campo("Prateleira","prateleira",'placeholder="02"')}</div>
     ${campo("Seção","secao",'placeholder="Literatura"')}
     <div class="campo"><label>Quantidade de exemplares</label><input type="number" min="1" max="99" id="qtd" value="${ctx.qtd}"></div>
     <p class="rot" id="aviReg">Vai receber ${ctx.qtd>1 ? "os registros "+reg(prox)+" a "+reg(prox+ctx.qtd-1) : "o registro "+reg(prox)}.</p>
+  </div>
+  </details>
+  <div class="salvarFixo" id="salvarFixo" ${(f.titulo || f.capa || f.capaUrl || ctx.fotos.length || ctx.manual) ? "" : "hidden"}>
     <button class="btn" data-acao="salvarLivro">Salvar no acervo</button>
-    <button class="btn sec" style="margin-top:8px" data-acao="salvarEProximo">Salvar e catalogar o próximo</button>
+    <button class="btn sec" data-acao="salvarEProximo">Salvar e próximo</button>
   </div>`;
 };
 DEPOIS.cadastro = () => {
+  const man = $("#manual");
+  if(man) man.addEventListener("toggle", () => { ctx.manual = man.open; $("#salvarFixo").hidden = !man.open; });
   /* Campo de busca preparado para o leitor USB: ele digita em rajada e o
      aplicativo procura sozinho, com ou sem Enter no fim. O campo também se
      limpa antes de cada leitura nova, para os números não grudarem. */
@@ -2552,13 +2705,13 @@ DEPOIS.cadastro = () => {
         }
       }, 250);
     });
-    if(!ctx.form.titulo) setTimeout(() => { try{ b.focus(); }catch(e){} }, 120);
+    if(!ctx.form.titulo && temTeclado()) setTimeout(() => { try{ b.focus(); }catch(e){} }, 120);
   }
 
   const q = $("#qtd");
   q.addEventListener("input", () => {
     ctx.qtd = Math.max(1, Math.min(99, inteiro(q.value, 1)));
-    const p = S.cfg.proxReg;
+    const p = proximoReg();
     $("#aviReg").textContent = "Vai receber " + (ctx.qtd>1 ? "os registros "+reg(p)+" a "+reg(p+ctx.qtd-1) : "o registro "+reg(p)) + ".";
   });
 };
@@ -2570,6 +2723,7 @@ function listaAcervo(){
   const q = semAcento(ctx.q||""), ordem = ctx.ordem||"registro", cat = ctx.cat||"";
   const lista = S.obras.filter(o => {
     if(cat && (o.categoria||"Sem categoria")!==cat) return false;
+    if(ctx.sit){ const l = o.exemplares.some(x=>statusDe(x.registro)==="disponivel"); if((ctx.sit==="disp") !== l) return false; }
     if(ctx.por !== undefined && (o.criadoPor||"") !== ctx.por) return false;
     if(!q) return true;
     return [o.titulo,o.autor,o.editora,o.categoria,o.isbn,o.secao,o.idioma].some(c=>semAcento(c).includes(q))
@@ -2584,40 +2738,74 @@ function listaAcervo(){
   return lista.sort((a,b)=> chave(a)<chave(b) ? -1 : 1);
 }
 
+const temTeclado = () => !window.matchMedia || window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+function modoLista(){ try{ return localStorage.getItem("maximus:modo") || "grade"; }catch(e){ return "grade"; } }
+
+function cartaoLivro(o, modo){
+  const st = o.exemplares.map(x=>statusDe(x.registro)), disp = st.filter(s=>s==="disponivel").length;
+  const s = disp>0 ? "disponivel" : st.includes("atrasado") ? "atrasado" : st.includes("reservado") ? "reservado" : "emprestado";
+  const n = o.exemplares.length;
+  if(modo === "grade") return `<button class="livro" data-acao="abrirObra" data-id="${o.id}">
+    <span class="livroCapa">${capaHtml(o,"capa-x")}<em class="sit sit-${s}">${NOME_STATUS[s]}</em>${n>1?`<b>${n}</b>`:""}</span>
+    <strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}</small></button>`;
+  return `<button class="linhaLivro" data-acao="abrirObra" data-id="${o.id}">${capaHtml(o,"capa-l")}
+    <span class="info"><strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}${o.ano?", "+esc(o.ano):""}</small>
+      <small>${esc(o.categoria||"Sem categoria")}${o.estante?" · estante "+esc(o.estante):""}</small>
+      <small class="rodapeLinha"><em class="sit sit-${s}">${NOME_STATUS[s]}</em>${n===1?"nº "+o.exemplares[0].registro:disp+" de "+n+" disponíveis"}</small></span>${ico("seta")}</button>`;
+}
+
+/* Rolagem contínua: acrescenta os próximos itens no fim, sem refazer a tela. */
+let olheiro = null;
+function rolagem(alvo, itens, desenhaItem, porVez){
+  if(olheiro){ olheiro.disconnect(); olheiro = null; }
+  let n = Math.max(porVez, ctx.lim || 0);
+  alvo.innerHTML = itens.slice(0, n).map(desenhaItem).join("");
+  const fim = alvo.nextElementSibling;
+  if(!fim || n >= itens.length) return;
+  olheiro = new IntersectionObserver(es => {
+    if(!es.some(e=>e.isIntersecting) || !alvo.isConnected) return;
+    alvo.insertAdjacentHTML("beforeend", itens.slice(n, n + porVez).map(desenhaItem).join(""));
+    n += porVez; ctx.lim = n;
+    if(n >= itens.length) olheiro.disconnect();
+    else { olheiro.unobserve(fim); olheiro.observe(fim); }
+  }, {rootMargin:"900px"});
+  olheiro.observe(fim);
+}
+
+function pintarAcervo(){
+  const alvo = $("#livros"); if(!alvo) return;
+  const lista = listaAcervo(), modo = modoLista(), ex = lista.reduce((s,o)=>s+o.exemplares.length,0);
+  $("#quantos").innerHTML = `<b>${milhar(lista.length)}</b> ${lista.length===1?"título":"títulos"} · ${milhar(ex)} ${ex===1?"exemplar":"exemplares"}`;
+  alvo.className = modo;
+  if(!lista.length){
+    if(olheiro){ olheiro.disconnect(); olheiro = null; }
+    alvo.className = "";
+    alvo.innerHTML = S.obras.length
+      ? `<div class="vazio">${ico("busca")}<p>Nenhum livro com esse filtro.</p><button class="btn mini sec" data-acao="limparFiltros">Limpar filtros</button></div>`
+      : `<div class="vazio">${ico("acervo")}<p>O acervo está vazio.</p><button class="btn mini" data-acao="aba" data-t="cadastro">Cadastrar o primeiro livro</button></div>`;
+    return;
+  }
+  rolagem(alvo, lista, o => cartaoLivro(o, modo), 36);
+}
+
 TELAS.acervo = () => {
-  const lista = listaAcervo(), ordem = ctx.ordem||"registro", cat = ctx.cat||"";
-  const lim = ctx.lim || 40, visiveis = lista.slice(0, lim);
-  const usadas = [...new Set(S.obras.map(o=>o.categoria).filter(Boolean))].sort();
+  const cont = {}; S.obras.forEach(o => { const c=o.categoria||"Sem categoria"; cont[c]=(cont[c]||0)+1; });
+  const cats = Object.entries(cont).sort((a,b)=>b[1]-a[1]), cat = ctx.cat||"", ordem = ctx.ordem||"registro", sit = ctx.sit||"", modo = modoLista();
   return `
-  ${ctx.por!==undefined ? `<div class="aviso" style="display:flex;align-items:center;gap:10px;justify-content:space-between">
-    <span><b>${esc(ctx.por===USUARIO.uid ? "Você" : pessoa(ctx.por).nome)}</b>: ${milhar(lista.length)} ${lista.length===1?"título":"títulos"}</span>
-    <button class="chip" data-acao="tirarPessoa">Ver todos</button></div>` : ""}
-  <input class="busca" id="qAcervo" value="${esc(ctx.q||"")}" placeholder="Pesquisar por título, autor, registro...">
-  <div class="linhab" style="margin-top:10px">
-    <button class="btn mini sec" data-acao="scanBusca">${ico("cadastro")} Escanear etiqueta ou ISBN</button>
-    <button class="btn mini sec" data-acao="etiquetasAcervo">${ico("etiqueta")} Imprimir etiquetas desta lista</button>
+  ${ctx.por!==undefined && ehDev() ? `<div class="aviso" style="display:flex;align-items:center;gap:10px;justify-content:space-between">
+    <span>Cadastrados por <b>${esc(pessoa(ctx.por).nome)}</b></span><button class="chip" data-acao="tirarPessoa">Ver todos</button></div>` : ""}
+  <div class="buscaGrande">${ico("busca")}
+    <input id="qAcervo" type="search" value="${esc(ctx.q||"")}" placeholder="Título, autor ou registro" aria-label="Pesquisar no acervo">
+    <button data-acao="scanBusca" aria-label="Escanear etiqueta ou ISBN">${ico("cadastro")}</button></div>
+  <div class="controles">
+    <label class="escolha"><span>Ordem</span><select id="ordemAcervo">${ORDENS.map(([v,n])=>`<option value="${v}" ${ordem===v?"selected":""}>${n}</option>`).join("")}</select></label>
+    <label class="escolha"><span>Situação</span><select id="sitAcervo">${[["","Todos"],["disp","Disponíveis"],["fora","Emprestados"]].map(([v,n])=>`<option value="${v}" ${sit===v?"selected":""}>${n}</option>`).join("")}</select></label>
+    <div class="troca">${[["grade","Ver em capas"],["lista","Ver em lista"]].map(([m,r])=>`<button class="${modo===m?"on":""}" data-acao="modoLista" data-v="${m}" aria-label="${r}">${ico(m)}</button>`).join("")}</div>
   </div>
-  <div class="chips">${ORDENS.map(([v,n])=>`<button class="chip ${ordem===v?"on":""}" data-acao="ordem" data-v="${v}">${n}</button>`).join("")}</div>
-  ${usadas.length?`<div class="chips"><button class="chip ${!cat?"on":""}" data-acao="cat" data-v="">Todas</button>${
-    usadas.map(c=>`<button class="chip ${cat===c?"on":""}" data-acao="cat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}
-  <div class="cartao">${lista.length===0 ? `<div class="vazio">${S.obras.length===0
-      ? "O acervo está vazio.<br>Cadastre o primeiro livro pelo código de barras ou pela foto da capa.<div style='margin-top:14px'><button class='btn mini' data-acao='aba' data-t='cadastro'>Cadastrar livro</button></div>"
-      : "Nenhum livro encontrado com esse filtro."}</div>`
-    : visiveis.map(o=>{
-        const st = o.exemplares.map(x=>statusDe(x.registro));
-        const disp = st.filter(s=>s==="disponivel").length;
-        const s = disp>0 ? "disponivel" : st.includes("atrasado") ? "atrasado" : "emprestado";
-        return `<button class="item" data-acao="abrirObra" data-id="${o.id}">
-          ${capaHtml(o,"capa-g")}
-          <span style="flex:1;min-width:0">
-            <span class="serif" style="font-size:16px;display:block">${esc(o.titulo)}</span>
-            <span class="meta" style="display:block">${esc(o.autor||"Autor não informado")}${o.ano?", "+esc(o.ano):""}</span>
-            <span class="meta" style="display:block">${esc(o.categoria||"Sem categoria")}${o.estante?" · Estante "+esc(o.estante)+(o.prateleira?", prat. "+esc(o.prateleira):""):""}</span>
-            <span class="reg" style="display:block;margin-top:3px">${o.exemplares.length===1
-              ? "Registro "+o.exemplares[0].registro : o.exemplares.length+" exemplares · "+disp+" disponíveis"}</span>
-          </span>
-          <span class="carimbo c-${s}">${NOME_STATUS[s]}</span></button>`;
-      }).join("")}${rodapeLista(lista.length, visiveis.length)}</div>`;
+  ${cats.length>1?`<div class="chips" id="catsAcervo"><button class="chip ${!cat?"on":""}" data-acao="cat" data-v="">Todas</button>${
+    cats.map(([c,n])=>`<button class="chip ${cat===c?"on":""}" data-acao="cat" data-v="${esc(c)}">${esc(c)} <i>${milhar(n)}</i></button>`).join("")}</div>`:""}
+  <div class="cabLista"><span id="quantos"></span><button data-acao="etiquetasAcervo">${ico("etiqueta")} Etiquetas</button></div>
+  <div id="livros" class="${modo}"></div><div class="fimLista"></div>`;
 };
 /* Faz um campo de busca entender o leitor de código: ele digita em rajada e,
    assim que para, o aplicativo age sozinho, com ou sem Enter no fim. */
@@ -2664,15 +2852,20 @@ function buscaAoVivo(idCampo, chave){
   });
 }
 DEPOIS.acervo = () => {
-  buscaAoVivo("#qAcervo","q");
+  pintarAcervo();
+  const c = $("#qAcervo"), liga = (id, k) => $(id).addEventListener("change", e => { ctx[k] = e.target.value; ctx.lim = 0; pintarAcervo(); });
+  let t;
+  c.addEventListener("input", () => { ctx.q = c.value; ctx.lim = 0; clearTimeout(t); t = setTimeout(pintarAcervo, 120); });
+  liga("#ordemAcervo", "ordem"); liga("#sitAcervo", "sit");
+  const on = $("#catsAcervo .chip.on");
+  if(on && ctx.cat) on.parentNode.scrollLeft = on.offsetLeft - 40;
   campoComLeitor("#qAcervo", cod => {
     const a = acharExemplar(cod);
     if(a){ ir("obra", {id:a.obra.id}); avisar(a.obra.titulo); return; }
-    ctx.q = cod; desenhar();
-    avisar("Código " + limparCodigo(cod) + " não está no acervo.", "erro");
+    ctx.q = cod; pintarAcervo();
+    if(soDigitos(cod).length >= 8) avisar("Código " + limparCodigo(cod) + " não está no acervo.", "erro");
   });
-  const c = $("#qAcervo");
-  if(c && !ctx.q) setTimeout(() => { try{ c.focus(); }catch(e){} }, 120);
+  if(!ctx.q && temTeclado()) setTimeout(() => { try{ c.focus(); }catch(e){} }, 120);
 };
 
 TELAS.obra = () => {
@@ -2697,7 +2890,7 @@ TELAS.obra = () => {
   const linhas = [["Categoria",o.categoria],["Editora",o.editora],["Ano",o.ano],["Edição",o.edicao],["ISBN",o.isbn],
     ["Idioma",o.idioma],["Páginas",o.paginas],["Códigos vinculados", (o.codigos||[]).join(", ")],
     ["Cadastrado em", brDate(String(o.criadoEm||"").slice(0,10))],
-    ["Cadastrado por", ehAdmin() && o.criadoPor ? pessoa(o.criadoPor).nome : o.criadoPor===USUARIO.uid ? "Você" : ""],
+    ["Cadastrado por", ehDev() && o.criadoPor ? pessoa(o.criadoPor).nome : ""],
     ["Localização", o.estante ? "Estante "+o.estante+(o.prateleira?", prateleira "+o.prateleira:"")+(o.secao?", seção "+o.secao:"") : ""]]
     .filter(([,v])=>v);
   return `
@@ -2707,13 +2900,13 @@ TELAS.obra = () => {
         ${capaHtml(o,"capa-g","width:118px;height:168px")}
         <input type="file" accept="image/*" id="arqCapaFicha" hidden>
         <div class="linhab" style="justify-content:center;margin:8px 0 0;gap:6px">
-          <button class="chip" data-acao="capaFotoFicha">📷 Foto</button>
-          <button class="chip" data-acao="capaArquivoFicha">🖼️</button>
-          ${o.isbn ? `<button class="chip" data-acao="capaInternetFicha">🌐</button>` : ""}
-          ${(o.capa||o.capaUrl) ? `<button class="chip" data-acao="capaRemoverFicha">✕</button>` : ""}
+          <button class="chip" data-acao="capaFotoFicha">${ico("camera")} Foto</button>
+          <button class="chip" data-acao="capaArquivoFicha">${ico("imagem")} Imagem</button>
+          ${o.isbn ? `<button class="chip" data-acao="capaInternetFicha">${ico("globo")} Internet</button>` : ""}
+          ${(o.capa||o.capaUrl) ? `<button class="chip" data-acao="capaRemoverFicha">${ico("fechar")} Tirar</button>` : ""}
         </div>
         ${temIA() ? `<button class="chip" style="margin-top:8px;width:100%;text-align:center"
-          data-acao="lerPaginaFicha">📖 Ler página interna</button>` : ""}
+          data-acao="lerPaginaFicha">${ico("pagina")} Ler página interna</button>` : ""}
       </div>
       <div style="flex:1;min-width:0"><h2 style="margin-bottom:4px">${esc(o.titulo)}</h2>
         <div class="rot">${esc(o.autor||"Autor não informado")}</div></div>
@@ -2722,7 +2915,7 @@ TELAS.obra = () => {
     ${o.sinopse
       ? `<p style="font-size:14px;margin-bottom:0">${esc(o.sinopse)}</p>`
       : temIA()
-        ? `<button class="btn mini sec" data-acao="gerarSinopseFicha">✨ Gerar sinopse com IA</button>`
+        ? `<button class="btn mini sec" data-acao="gerarSinopseFicha">${ico("brilho")} Gerar sinopse com IA</button>`
         : ""}
   </div>
   <div class="cartao"><h2>Exemplares</h2>
@@ -2785,16 +2978,16 @@ TELAS.emprestimos = () => {
   const devs = S.emprestimos.filter(e=>e.devolucao).sort((a,b)=>b.devolucao<a.devolucao?-1:1);
   const lista = aba==="abertos"?abertos : aba==="atrasados"?atras : aba==="vencendo"?venc : devs;
   return `
-  <button class="btn" data-acao="aba" data-t="novoEmprestimo">Registrar empréstimo</button>
+  <button class="btn" data-acao="aba" data-t="novoEmprestimo">${ico("emprestimos")} Registrar empréstimo</button>
   <div class="linhab" style="margin-top:10px">
-    <button class="btn sec" data-acao="scanBalcao">📇 Escanear livro para emprestar ou devolver</button>
-    <button class="btn sec" data-acao="aba" data-t="pedidos">🙋 Pedidos dos alunos${
+    <button class="btn sec" data-acao="scanBalcao">${ico("cadastro")} Escanear para emprestar ou devolver</button>
+    <button class="btn sec" data-acao="aba" data-t="pedidos">${ico("pedido")} Pedidos dos alunos${
       S.pedidos.filter(p=>p.status==="aguardando").length ? " ("+S.pedidos.filter(p=>p.status==="aguardando").length+")" : ""}</button>
   </div>
   <div class="chips">${[["abertos","Em aberto ("+abertos.length+")"],["atrasados","Atrasados ("+atras.length+")"],
     ["vencendo","Vencendo ("+venc.length+")"],["devolvidos","Devolvidos ("+devs.length+")"]]
     .map(([v,n])=>`<button class="chip ${aba===v?"on":""}" data-acao="abaEmp" data-v="${v}">${n}</button>`).join("")}</div>
-  <div class="cartao">${lista.length===0?`<div class="vazio">Nada por aqui.</div>`:lista.map(e=>{
+  <div class="cartao">${lista.length===0?`<div class="vazio">${ico(aba==="devolvidos"?"relogio":"certo")}<p>${{abertos:"Nenhum livro emprestado agora.",atrasados:"Nenhum atraso. Tudo em dia.",vencendo:"Nada vence nos próximos 2 dias.",devolvidos:"Nenhuma devolução registrada ainda."}[aba]}</p></div>`:lista.map(e=>{
     const o = obraDoRegistro(e.registro), a = alunoPorId(e.alunoId), atraso = !e.devolucao && diasAte(e.prevista)<0;
     return `<div class="item" style="cursor:default">
       ${capaHtml(o)}
@@ -2870,10 +3063,10 @@ TELAS.alunos = () => {
   const q = semAcento(ctx.q||"");
   const lista = S.alunos.filter(a=>!q || semAcento(a.nome).includes(q) || semAcento(a.turma).includes(q) || (a.matricula||"").includes(q))
     .sort((a,b)=>semAcento(a.nome)<semAcento(b.nome)?-1:1);
-  return `<button class="btn" data-acao="novoAluno">Cadastrar aluno</button>
+  return `<button class="btn" data-acao="novoAluno">${ico("pessoa")} Cadastrar aluno</button>
     <input type="file" accept=".xlsx,.xls,.csv" id="arqAlunos" hidden>
     <div class="linhab" style="margin-top:10px">
-      <button class="btn mini sec" data-acao="importarAlunos">📄 Importar lista de alunos</button>
+      <button class="btn mini sec" data-acao="importarAlunos">${ico("planilha")} Importar lista de alunos</button>
       <button class="btn mini sec" data-acao="modeloAlunos">Baixar modelo</button>
     </div>
     <input class="busca" style="margin-top:12px" id="qAlunos" value="${esc(ctx.q||"")}" placeholder="Pesquisar por nome, turma ou matrícula">
@@ -2928,14 +3121,16 @@ const linhasProducao = per => producao(per).map(p=>({Nome:p.nome, Email:p.email,
 const RELS = [["acervo","Lista completa do acervo"],["categoria","Livros por categoria"],["autor","Livros por autor"],
   ["emprestados","Livros emprestados"],["atrasados","Livros atrasados"],["disponiveis","Livros disponíveis"],
   ["historico","Histórico de empréstimos"],["estante","Acervo por estante"],["quantidade","Quantidade por categoria"],
-  ["idioma","Acervo por idioma"],["alunos","Alunos cadastrados"],["pessoas","Livros por pessoa"]];
+  ["idioma","Acervo por idioma"],["alunos","Alunos cadastrados"],["pessoas","Livros por pessoa"],["repetidos","Números repetidos"]];
 
+/* guarda de qual livro é a linha sem criar coluna na planilha */
+const marcar = (l, id) => Object.defineProperty(l, "_id", {value:id});
 function linhasRelatorio(tipo){
-  const ex = S.obras.flatMap(o=>o.exemplares.map(x=>({Capa: o.capa || o.capaUrl || "",
+  const ex = S.obras.flatMap(o=>o.exemplares.map(x=>marcar({Capa: o.capa || o.capaUrl || "",
     Registro:x.registro, Titulo:o.titulo, Autor:o.autor,
     Editora:o.editora, Ano:o.ano, Categoria:o.categoria, Idioma:o.idioma||"", ISBN:o.isbn,
     Estante:o.estante, Prateleira:o.prateleira,
-    Secao:o.secao, Status:NOME_STATUS[statusDe(x.registro)]})));
+    Secao:o.secao, Status:NOME_STATUS[statusDe(x.registro)]}, o.id)));
   const daEmp = e => { const o=obraDoRegistro(e.registro), a=alunoPorId(e.alunoId);
     return {Capa: o ? (o.capa || o.capaUrl || "") : "", Registro:e.registro, Titulo:o?o.titulo:"", Aluno:a?a.nome:"", Turma:a?a.turma:"", Matricula:a?a.matricula:"",
       Emprestimo:brDate(e.emprestimo), Previsao:brDate(e.prevista), Devolucao:e.devolucao?brDate(e.devolucao):"",
@@ -2953,36 +3148,116 @@ function linhasRelatorio(tipo){
     case "alunos": return S.alunos.map(a=>({Nome:a.nome, Turma:a.turma, Matricula:a.matricula, Telefone:a.telefone,
       EmMaos:S.emprestimos.filter(e=>e.alunoId===a.id && !e.devolucao).length,
       TotalEmprestimos:S.emprestimos.filter(e=>e.alunoId===a.id).length}));
-    case "pessoas": return ehAdmin() ? linhasProducao("tudo") : [];
+    case "pessoas": return ehDev() ? linhasProducao("tudo") : [];
+    case "repetidos": return registrosRepetidos().flatMap(([r,os]) => os.map(o => marcar({Registro:r, Titulo:o.titulo, Autor:o.autor,
+      Categoria:o.categoria, Cadastro:brDate(String(o.criadoEm||"").slice(0,10))}, o.id)));
     case "quantidade": { const c={}; S.obras.forEach(o=>{const k=o.categoria||"Sem categoria"; c[k]=(c[k]||0)+o.exemplares.length;});
       return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([Categoria,Exemplares])=>({Categoria,Exemplares})); }
   }
   return [];
 }
 
+const ICONE_REL = {acervo:"acervo",categoria:"grade",autor:"pessoa",emprestados:"emprestimos",atrasados:"alerta",disponiveis:"certo",
+  historico:"relogio",estante:"lista",quantidade:"relatorios",idioma:"globo",alunos:"alunos",pessoas:"equipe",repetidos:"alerta"};
+const GRUPO_REL = {categoria:["Categoria","Sem categoria"],autor:["Autor","Autor não informado"],estante:["Estante","Sem estante"],idioma:["Idioma","Idioma não informado"],repetidos:["Registro",""]};
+const nomeRel = t => (RELS.find(r=>r[0]===t)||[,"Relatório"])[1];
+const tipoRel = () => ctx.tipo || "acervo";
+function linhasFiltradas(){
+  const q = semAcento(ctx.q||""), l = linhasRelatorio(tipoRel());
+  return q ? l.filter(x => Object.keys(x).some(k => k!=="Capa" && semAcento(x[k]).includes(q))) : l;
+}
+/* junta os exemplares do mesmo livro numa linha só */
+function porLivro(linhas){
+  const m = new Map();
+  linhas.forEach(l => { const g = m.get(l._id); if(g) g.push(l); else m.set(l._id, [l]); });
+  return [...m.entries()];
+}
+const linhaRelLivro = ([id, ls]) => { const o = obra(id) || {titulo:ls[0].Titulo, exemplares:[]};
+  const regs = ls.map(l=>l.Registro), livres = ls.filter(l=>!l.Status || l.Status==="Disponível").length;
+  return `<button class="linhaLivro" data-acao="abrirObra" data-id="${esc(id)}">${capaHtml(o,"capa-l")}
+    <span class="info"><strong>${esc(o.titulo)}</strong><small>${esc(o.autor||"Autor não informado")}</small>
+    <small class="regs">${regs.slice(0,4).map(r=>`<i>${esc(r)}</i>`).join("")}${regs.length>4?`<i>mais ${regs.length-4}</i>`:""}</small>
+    ${livres<ls.length?`<small>${livres} de ${ls.length} disponíveis</small>`:""}</span>${ico("seta")}</button>`; };
+
+function pintarRelatorio(){
+  const alvo = $("#relCorpo"); if(!alvo) return;
+  const tipo = tipoRel(), linhas = linhasFiltradas(), g = GRUPO_REL[tipo];
+  $("#relTotal").innerHTML = `${milhar(linhas.length)}<small>${{categoria:"exemplares",autor:"exemplares",estante:"exemplares",idioma:"exemplares",acervo:"exemplares",disponiveis:"exemplares",
+    quantidade:"categorias",alunos:"alunos",pessoas:"pessoas",repetidos:"livros com número repetido"}[tipo]||"empréstimos"}</small>`;
+  $("#relBaixar").disabled = !linhas.length;
+  if(!linhas.length){
+    if(olheiro){ olheiro.disconnect(); olheiro = null; }
+    alvo.innerHTML = `<div class="vazio">${ico(ctx.q?"busca":"certo")}<p>${ctx.q ? "Nada encontrado com essa busca." : tipo==="repetidos" ? "Nenhum número repetido." : "Nada para mostrar neste relatório."}</p></div>`;
+    return;
+  }
+  if(g){
+    const m = new Map();
+    linhas.forEach(l => { const k = l[g[0]] || g[1]; if(m.has(k)) m.get(k).push(l); else m.set(k,[l]); });
+    const gs = [...m.entries()].sort((a,b) => tipo==="estante"||tipo==="repetidos" ? (a[0]<b[0]?-1:1) : b[1].length-a[1].length);
+    const maior = gs.reduce((x,y)=>Math.max(x,y[1].length),1);
+    rolagem(alvo, gs, ([k,ls]) => `<details class="grupo" data-k="${esc(k)}"><summary><span>${tipo==="repetidos"?"Registro ":""}${esc(k)}</span><b>${milhar(ls.length)}</b>
+      ${tipo==="repetidos"?"":`<em><i style="width:${ls.length/maior*100}%"></i></em>`}</summary><div></div></details>`, 40);
+    alvo._grupos = m;
+    return;
+  }
+  if(tipo==="acervo"||tipo==="disponiveis"){ rolagem(alvo, porLivro(linhas), linhaRelLivro, 30); return; }
+  if(tipo==="quantidade"){ const maior = linhas[0].Exemplares;
+    rolagem(alvo, linhas, l => `<button class="barraCat" data-acao="abrirCategoria" data-v="${esc(l.Categoria)}"><span>${esc(l.Categoria)}</span><b>${milhar(l.Exemplares)}</b><em><i style="width:${l.Exemplares/maior*100}%"></i></em></button>`, 60); return; }
+  if(tipo==="pessoas"){ const ps = producao("tudo").filter(p => linhas.some(l=>l.Nome===p.nome && l.Email===p.email)); alvo.innerHTML = ps.map((p,i)=>linhaPessoa(p,i,ps[0].titulos)).join(""); return; }
+  if(tipo==="alunos"){ rolagem(alvo, linhas, l => `<div class="linhaLivro">${`<span class="bolaIcone">${ico("pessoa")}</span>`}<span class="info"><strong>${esc(l.Nome)}</strong><small>${esc(l.Turma||"Sem turma")}</small>
+    <small>${l.EmMaos} em mãos, ${l.TotalEmprestimos} no total</small></span></div>`, 40); return; }
+  rolagem(alvo, linhas, l => `<div class="linhaLivro">${capaHtml({titulo:l.Titulo, capaUrl:l.Capa},"capa-l")}<span class="info"><strong>${esc(l.Titulo||"Livro removido")}</strong>
+    <small>${esc(l.Aluno||"Aluno removido")}${l.Turma?" · "+esc(l.Turma):""}</small><small>nº ${esc(l.Registro)}, saiu em ${l.Emprestimo}</small>
+    <small class="rodapeLinha"><em class="sit sit-${l.Situacao==="Atrasado"?"atrasado":l.Situacao==="Devolvido"?"disponivel":"emprestado"}">${l.Situacao}</em>${l.Devolucao?"em "+l.Devolucao:"até "+l.Previsao}</small></span></div>`, 40);
+}
+
 TELAS.relatorios = () => {
-  const tipo = ctx.tipo || "acervo";
-  const linhas = linhasRelatorio(tipo);
-  const cols = linhas.length ? Object.keys(linhas[0]) : [];
-  const nome = (RELS.find(r=>r[0]===tipo)||[,""])[1];
-  return `<div class="chips naoimprime">${RELS.filter(r=>r[0]!=="pessoas"||ehAdmin()).map(([v,n])=>
-      `<button class="chip ${tipo===v?"on":""}" data-acao="rel" data-v="${v}">${n}</button>`).join("")}</div>
-    <div class="linhab naoimprime">
-      <button class="btn mini" data-acao="exportar" ${linhas.length?"":"disabled"}>Exportar para Excel</button>
-      <button class="btn mini sec" data-acao="exportarCapas" ${linhas.length?"":"disabled"}>Exportar com capas</button>
-      <button class="btn mini sec" data-acao="imprimir" ${linhas.length?"":"disabled"}>Imprimir ou salvar em PDF</button>
-    </div>
-    <div class="cartao"><h2>${nome}</h2>
-      <div class="rot" style="margin-bottom:10px">${esc(S.cfg.escola)} · ${linhas.length} registro(s) · ${brDate(hoje())}</div>
-      ${linhas.length===0?`<div class="vazio">Nada para mostrar neste relatório.</div>`:`
-      <div style="overflow-x:auto"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead>
-        <tbody>${linhas.slice(0,400).map(l=>`<tr>${cols.map(c=> c==="Capa"
-          ? `<td>${l[c] ? `<img src="${l[c]}" alt="" style="width:30px;height:42px;object-fit:cover;border-radius:3px"
-              onerror="this.style.display='none'">` : ""}</td>`
-          : `<td>${esc(l[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-      ${linhas.length>400?`<p class="rot">Mostrando os 400 primeiros. Exporte para Excel para ver a lista inteira.</p>`:""}`}
-    </div>`;
+  const tipo = tipoRel();
+  return `<div class="relTipos" id="relTipos">${RELS.filter(r => r[0]==="pessoas" ? ehDev() : r[0]==="repetidos" ? registrosRepetidos().length : true).map(([v,n]) =>
+      `<button class="${tipo===v?"on":""}" data-acao="rel" data-v="${v}">${ico(ICONE_REL[v])}<span>${n}</span></button>`).join("")}</div>
+    <section class="heroi relHeroi"><div><div class="onde">${esc(nomeRel(tipo))}</div><div class="total" id="relTotal"></div></div>
+      <button class="baixar" id="relBaixar" data-acao="abrirBaixar">${ico("baixar")}<span>Baixar</span></button></section>
+    ${tipo==="repetidos" ? `<div class="aviso">O mesmo número foi dado a livros diferentes, provavelmente quando duas pessoas cadastravam ao mesmo tempo. Isso confunde empréstimos e etiquetas. Novos cadastros já não repetem.</div>` : ""}
+    <div class="buscaGrande">${ico("busca")}<input id="qRel" type="search" value="${esc(ctx.q||"")}" placeholder="Filtrar este relatório" aria-label="Filtrar este relatório"></div>
+    <div id="relCorpo" class="relCorpo"></div><div class="fimLista"></div>
+    <div class="folhaBaixo" id="folhaBaixar" hidden><div class="fundo" data-acao="fecharBaixar"></div><div class="painelBaixo" role="dialog" aria-label="Baixar relatório">
+      <h2>Baixar relatório</h2><p class="rot" id="baixarInfo"></p>
+      <button data-acao="exportar">${ico("planilha")}<span><strong>Planilha do Excel</strong><small>Todas as colunas, para filtrar e editar</small></span></button>
+      <button data-acao="exportarRelPDF">${ico("pdf")}<span><strong>PDF ou impressora</strong><small>Na próxima tela, escolha Salvar como PDF</small></span></button>
+      <button data-acao="exportarCapas">${ico("imagem")}<span><strong>Catálogo com capas</strong><small>Abre no navegador, com a foto de cada livro</small></span></button>
+      <button class="btn sec" data-acao="fecharBaixar">Fechar</button></div></div>`;
 };
+DEPOIS.relatorios = () => {
+  pintarRelatorio();
+  const on = $("#relTipos .on"); if(on) on.parentNode.scrollLeft = on.offsetLeft - 16;
+  const c = $("#qRel"); let t;
+  c.addEventListener("input", () => { ctx.q = c.value; ctx.lim = 0; clearTimeout(t); t = setTimeout(pintarRelatorio, 140); });
+  /* os livros do grupo só são montados quando ele é aberto */
+  $("#relCorpo").addEventListener("toggle", e => {
+    const d = e.target, alvo = d.lastElementChild;
+    if(!d.open || !d.matches("details.grupo") || alvo.childElementCount) return;
+    const itens = porLivro($("#relCorpo")._grupos.get(d.dataset.k) || []);
+    const poe = n => { alvo.insertAdjacentHTML("beforeend", itens.slice(n, n+30).map(linhaRelLivro).join(""));
+      if(n+30 < itens.length){ const b = document.createElement("button"); b.className = "btn sec mini maisGrupo"; b.textContent = "Mostrar mais " + Math.min(30, itens.length-n-30);
+        b.onclick = () => { b.remove(); poe(n+30); }; alvo.append(b); } };
+    poe(0);
+  }, true);
+};
+
+const CAB = {Titulo:"Título",Matricula:"Matrícula",Secao:"Seção",Emprestimo:"Saída",Previsao:"Previsão",Devolucao:"Devolução",Situacao:"Situação",EmMaos:"Em mãos",TotalEmprestimos:"Total",Funcao:"Função",Titulos:"Títulos",Email:"E-mail",PorPlanilha:"Por planilha",UltimoCadastro:"Último cadastro"};
+function imprimirRelatorio(){
+  const linhas = linhasFiltradas(); if(!linhas.length) return;
+  const fora = ["Capa","ISBN","Secao","Prateleira","Idioma"], cols = Object.keys(linhas[0]).filter(c => !fora.includes(c));
+  const d = document.createElement("div");
+  d.id = "impressao";
+  d.innerHTML = `<h1>${esc(nomeRel(tipoRel()))}</h1><p>${esc(S.cfg.escola)} · ${milhar(linhas.length)} linhas · ${brDate(hoje())}</p>
+    <table><thead><tr>${cols.map(c=>`<th>${CAB[c]||c}</th>`).join("")}</tr></thead><tbody>${linhas.map(l=>`<tr>${cols.map(c=>`<td>${esc(l[c])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const velho = $("#impressao"); if(velho) velho.remove();
+  document.body.append(d); document.body.classList.add("imprimindo");
+  const limpa = () => { document.body.classList.remove("imprimindo"); d.remove(); window.removeEventListener("afterprint", limpa); };
+  window.addEventListener("afterprint", limpa);
+  setTimeout(() => window.print(), 60);
+}
 
 TELAS.ajustes = () => ehAluno() ? `
   <div class="cartao"><h2>Sua conta</h2>
@@ -3048,7 +3323,7 @@ TELAS.ajustes = () => ehAluno() ? `
   <div class="cartao"><h2>Identificação</h2>
     <div class="campo"><label>Nome da biblioteca ou da escola</label><input data-cfg="escola" value="${esc(S.cfg.escola)}"></div>
     <div class="campo"><label>Prazo de empréstimo, em dias</label><input type="number" min="1" data-cfg="prazo" value="${S.cfg.prazo}"></div>
-    <div class="campo"><label>Próximo número de registro</label><input type="number" min="1" data-cfg="proxReg" value="${S.cfg.proxReg}"></div>
+    <div class="campo"><label>Próximo número de registro</label><input type="number" min="1" data-cfg="proxReg" value="${proximoReg()}"></div>
     <button class="btn mini" data-acao="salvarCfg">Salvar ajustes</button>
   </div>
 
@@ -3115,7 +3390,7 @@ TELAS.ajustes = () => ehAluno() ? `
     <div class="num"><span class="rot">Versão do aplicativo</span><span class="dir reg">${VERSAO}</span></div>
     <div class="num"><span class="rot">Títulos</span><b>${S.obras.length}</b></div>
     <div class="num"><span class="rot">Exemplares</span><b>${S.obras.reduce((s,o)=>s+o.exemplares.length,0)}</b></div>
-    <div class="num"><span class="rot">Próximo registro</span><b>${reg(S.cfg.proxReg)}</b></div>
+    <div class="num"><span class="rot">Próximo registro</span><b>${reg(proximoReg())}</b></div>
     <div class="num"><span class="rot">Leitura de código pela câmera</span>
       <span class="dir">${temLeitorNativo() ? "leitor do próprio navegador" : "leitor alternativo, carregado da internet"}</span></div>
   </div>`;
@@ -3153,7 +3428,7 @@ TELAS.usuarios = () => {
       <div class="serif" style="font-size:15px">${esc(u.nome||"Sem nome")}</div>
       <div class="meta">${esc(u.email)}</div>
       ${ehDev()?`<div class="meta">${esc(u.escola||"Biblioteca "+(u.bibliotecaId||"").slice(0,8).toUpperCase())}</div>`:""}
-      ${u.aprovado && u.papel!=="aluno" && contagemDe(u)!==null ? `<div style="margin-top:4px;color:var(--ouro2);font-weight:600;font-size:14px">${
+      ${ehDev() && u.aprovado && u.papel!=="aluno" && contagemDe(u)!==null ? `<div style="margin-top:4px;color:var(--ouro2);font-weight:600;font-size:14px">${
         milhar(contagemDe(u))} ${contagemDe(u)===1?"título cadastrado":"títulos cadastrados"}</div>`:""}
     </div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
@@ -3182,7 +3457,7 @@ TELAS.usuarios = () => {
       <button class="btn mini" style="margin-top:12px" data-acao="gerarConvite">Gerar código de convite</button>
     </div>
     <div class="linhab"><button class="btn mini sec" data-acao="recarregarUsuarios">Atualizar lista</button>
-      <button class="btn mini sec" data-acao="aba" data-t="producao">Livros por pessoa</button></div>
+      ${ehDev()?`<button class="btn mini sec" data-acao="aba" data-t="producao">Livros por pessoa</button>`:""}</div>
     <div class="cartao"><h2>Aguardando liberação${pend.length?" ("+pend.length+")":""}</h2>
       ${pend.length?pend.map(cartao).join(""):`<div class="vazio">Ninguém na fila.</div>`}</div>
     <div class="cartao"><h2>Equipe da biblioteca${equipe.length?" ("+equipe.length+")":""}</h2>
@@ -3676,27 +3951,33 @@ const ACOES = {
     sanearCfg();
     const qtd = Math.max(1, Math.min(99, inteiro(ctx.qtd, 1)));
     ctx.qtd = qtd;
-    const exemplares = [];
-    for(let i=0;i<qtd;i++) exemplares.push({registro: reg(S.cfg.proxReg + i)});
+    if(ctx.salvando) return;
+    ctx.salvando = true;
+    const meuCtx = ctx;
     const codigos = [...new Set([...(f.codigos || []), limparCodigo(f.isbn)].filter(Boolean))];
-    const nova = Object.assign({}, f, {id:uid(), criadoEm:hoje(), criadoPor:USUARIO.uid, exemplares, codigos,
-      capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa});
-    const de = reg(S.cfg.proxReg), ate = reg(S.cfg.proxReg + qtd - 1);
     try{
+      const n = await reservarRegistros(qtd);
+      const exemplares = Array.from({length:qtd}, (_, i) => ({registro: reg(n + i)}));
+      const nova = Object.assign({}, f, {id:uid(), criadoEm:hoje(), criadoPor:USUARIO.uid, exemplares, codigos,
+        capa: ctx.fotos[0] ? ctx.fotos[0].thumb : f.capa});
+      const de = reg(n), ate = reg(n + qtd - 1);
       await guardar("obras", nova);
       gravarCatalogo(nova);
-      S.cfg.proxReg = inteiro(S.cfg.proxReg, 1) + qtd;
-      await salvarCfg();
       const serie = ctx.emSerie;
       const msg = ctx.qtd>1 ? `Cadastrado. Registros ${de} a ${ate}.` : `Cadastrado. Registro ${de}.`;
       if(serie){ ir("cadastro"); avisar(msg); ACOES.capturaAuto(); }
       else { ir("obra", {id:nova.id}); avisar(msg); }
     }catch(e){ avisar("Não consegui salvar. Verifique a internet.", "erro"); }
+    finally{ meuCtx.salvando = false; }
   },
 
   /* acervo e ficha */
-  ordem: el => { ctx.ordem = el.dataset.v; ctx.lim = 0; desenhar(); },
-  cat: el => { ctx.cat = el.dataset.v; ctx.lim = 0; desenhar(); },
+  cat: el => {
+    ctx.cat = el.dataset.v; ctx.lim = 0;
+    if(tela !== "acervo"){ desenhar(); return; }
+    document.querySelectorAll("#catsAcervo .chip").forEach(c => c.classList.toggle("on", c.dataset.v === ctx.cat));
+    pintarAcervo();
+  },
   maisLista: () => { ctx.lim = (ctx.lim || 40) + 40; desenhar(); },
   addGenero: async () => {
     const c = $("#novoGenero");
@@ -3713,10 +3994,10 @@ const ACOES = {
     desenhar();
   },
   periodo: el => { ctx.per = el.dataset.v; desenhar(); },
-  livrosDe: el => { historico.push({tela, ctx}); ir("acervo", {por: el.dataset.u, ordem:"recentes"}, true); },
-  tirarPessoa: () => { delete ctx.por; ctx.lim = 0; desenhar(); },
+  livrosDe: el => { if(!ehDev()) return; historico.push({tela, ctx}); ir("acervo", {por: el.dataset.u, ordem:"recentes"}, true); },
+  tirarPessoa: () => { delete ctx.por; delete ctx.ordem; ctx.lim = 0; desenhar(); },
   abrirCategoria: el => ir("acervo", {cat: el.dataset.v}),
-  exportarProducao: () => { const p = ctx.per||"tudo";
+  exportarProducao: () => { if(!ehDev()) return; const p = ctx.per||"tudo";
     exportarPlanilha(linhasProducao(p), "livros-por-pessoa-" + (PERIODOS.find(x=>x[0]===p)||["",""])[1]); },
   abrirObra: el => ir("obra", {id: el.dataset.id}),
   scanBusca: () => abrirScanner(tratarCodigo),
@@ -3766,11 +4047,12 @@ const ACOES = {
   },
   maisExemplar: async () => {
     const o = Object.assign({}, obra(ctx.id));
-    const r = reg(S.cfg.proxReg);
-    o.exemplares = [...o.exemplares, {registro:r}];
-    S.cfg.proxReg++;
-    await guardar("obras", o); await salvarCfg();
-    desenhar(); avisar(`Exemplar ${r} acrescentado.`);
+    try{
+      const r = reg(await reservarRegistros(1));
+      o.exemplares = [...o.exemplares, {registro:r}];
+      await guardar("obras", o);
+      desenhar(); avisar(`Exemplar ${r} acrescentado.`);
+    }catch(e){ avisar("Não consegui acrescentar. Verifique a internet.", "erro"); }
   },
   capaFotoFicha: () => {
     abrirCaptura(
@@ -3915,10 +4197,19 @@ const ACOES = {
   },
 
   /* relatórios */
-  rel: el => { ctx.tipo = el.dataset.v; desenhar(); },
-  exportarCapas: () => exportarComCapas(linhasRelatorio(ctx.tipo||"acervo"),
-    (RELS.find(r=>r[0]===(ctx.tipo||"acervo"))||[,"relatorio"])[1]),
-  exportar: () => exportarPlanilha(linhasRelatorio(ctx.tipo||"acervo"), (RELS.find(r=>r[0]===(ctx.tipo||"acervo"))||[,"relatorio"])[1]),
+  rel: el => { ctx.tipo = el.dataset.v; ctx.q = ""; ctx.lim = 0; const r = $("#relTipos").scrollLeft; desenhar(); $("#relTipos").scrollLeft = r; animarEntrada(); },
+  verRepetidos: () => ir("relatorios", {tipo:"repetidos"}),
+  modoLista: el => {
+    try{ localStorage.setItem("maximus:modo", el.dataset.v); }catch(e){}
+    document.querySelectorAll(".troca button").forEach(b => b.classList.toggle("on", b.dataset.v === el.dataset.v));
+    pintarAcervo();
+  },
+  limparFiltros: () => { ctx = {}; desenhar(); },
+  abrirBaixar: () => { $("#baixarInfo").textContent = nomeRel(tipoRel()) + ", " + milhar(linhasFiltradas().length) + " linhas" + (ctx.q ? ", só o que você filtrou" : ""); $("#folhaBaixar").hidden = false; },
+  fecharBaixar: () => { $("#folhaBaixar").hidden = true; },
+  exportarCapas: () => { ACOES.fecharBaixar(); exportarComCapas(linhasFiltradas(), nomeRel(tipoRel())); },
+  exportar: () => { ACOES.fecharBaixar(); exportarPlanilha(linhasFiltradas(), nomeRel(tipoRel())); },
+  exportarRelPDF: () => { ACOES.fecharBaixar(); imprimirRelatorio(); },
 
   /* ajustes */
   salvarCfg: async () => {
@@ -3926,13 +4217,14 @@ const ACOES = {
     const novasCfg = {};
     document.querySelectorAll("[data-cfg]").forEach(i => { novasCfg[i.dataset.cfg] = i.value; });
     if(!exigeAdmin()) return;
+    let numero = false;
     document.querySelectorAll("[data-cfg]").forEach(i => {
       const k = i.dataset.cfg;
       if(k === "prazo") S.cfg.prazo = inteiro(i.value, 7);
-      else if(k === "proxReg") S.cfg.proxReg = inteiro(i.value, 1);
+      else if(k === "proxReg"){ numero = inteiro(i.value, 1) !== proximoReg(); S.cfg.proxReg = inteiro(i.value, 1); }
       else S.cfg[k] = i.value;
     });
-    await salvarCfg(); desenhar(); avisar("Ajustes salvos.");
+    await salvarCfg(numero); desenhar(); avisar("Ajustes salvos.");
   },
   tirarCapa: () => { ctx.form.capa = ""; ctx.form.capaUrl = ""; ctx.fotos = []; desenhar(); },
   tema: el => { aplicarTema(el.dataset.v); desenhar(); },
@@ -4008,6 +4300,8 @@ const ACOES = {
     if(!ehDev()){ avisar("Só o desenvolvedor pode abrir outra biblioteca.", "erro"); return; }
     const e = (ctx.escolas || []).find(x => x.id === el.dataset.e);
     bibAtiva = el.dataset.b || (e && e.bibliotecaId) || el.dataset.e;
+    bibNome = el.dataset.n || (e && e.nome) || "";
+    pararEscutas(); S.cfg = JSON.parse(CFG_PADRAO);
     S.obras = []; S.alunos = []; S.emprestimos = []; S.pedidos = [];
     avisar("Abrindo " + (el.dataset.n || (e && e.nome) || "a biblioteca") + "...");
     try{ await carregarTudo(); }catch(err){ avisar("Não consegui carregar essa biblioteca.", "erro"); }
@@ -4016,6 +4310,7 @@ const ACOES = {
   },
   voltarMinhaBiblioteca: async () => {
     bibAtiva = null;
+    pararEscutas(); S.cfg = JSON.parse(CFG_PADRAO);
     S.obras = []; S.alunos = []; S.emprestimos = []; S.pedidos = [];
     try{ await carregarTudo(); }catch(e){}
     ir("inicio");
@@ -4388,13 +4683,14 @@ document.addEventListener("change", async e => {
       const buf = await t.files[0].arrayBuffer();
       const wb = XLSX.read(buf);
       const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-      let n = S.cfg.proxReg, criadas = 0;
+      const qtdDe = l => { const c = Object.keys(l).find(x=>["exemplares","quantidade","qtd"].includes(semAcento(x))); return Math.max(1, parseInt(c && l[c])||1); };
+      let criadas = 0, n = linhas.length ? await reservarRegistros(linhas.reduce((s,l)=>s+qtdDe(l),0)) : 1;
       for(const l of linhas){
         const pega = (...ks) => { for(const k of ks){ const c = Object.keys(l).find(x=>semAcento(x)===semAcento(k));
           if(c && l[c]!==undefined) return String(l[c]); } return ""; };
         const titulo = pega("Titulo","Título","Nome","Livro");
         if(!titulo) continue;
-        const qtd = Math.max(1, parseInt(pega("Exemplares","Quantidade","Qtd"))||1);
+        const qtd = qtdDe(l);
         const ex = []; for(let i=0;i<qtd;i++) ex.push({registro: reg(n++)});
         await guardar("obras", {id:uid(), titulo, autor:pega("Autor"), editora:pega("Editora"), ano:pega("Ano"),
           isbn:pega("ISBN"), edicao:pega("Edicao","Edição"), categoria:pega("Categoria"), paginas:pega("Paginas","Páginas"),
@@ -4402,7 +4698,6 @@ document.addEventListener("change", async e => {
           secao:pega("Secao","Seção"), criadoEm:hoje(), criadoPor:USUARIO.uid, origem:"planilha", exemplares:ex});
         criadas++;
       }
-      S.cfg.proxReg = n; await salvarCfg();
       avisar(criadas ? criadas+" título(s) importado(s)." : "Nenhuma linha com título foi encontrada.", criadas?"ok":"erro");
     }catch(err){ avisar(err.message || "Não consegui ler a planilha.", "erro"); }
     t.value = "";
@@ -4417,7 +4712,7 @@ document.addEventListener("change", async e => {
       for(const o of d.obras) await guardar("obras", o);
       for(const a of d.alunos||[]) await guardar("alunos", a);
       for(const e of d.emprestimos||[]) await guardar("emprestimos", e);
-      if(d.cfg){ S.cfg = Object.assign(S.cfg, d.cfg); await salvarCfg(); }
+      if(d.cfg){ S.cfg = Object.assign(S.cfg, d.cfg); await salvarCfg(true); }
       ir("inicio"); avisar("Backup restaurado.");
     }catch(err){ avisar("Arquivo de backup inválido.", "erro"); }
     t.value = "";
