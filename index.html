@@ -790,6 +790,17 @@ const ajudaIphone = () => EH_IOS && !INSTALADO ? `<details class="cartao"><summa
   <ol style="margin:12px 0 0;padding-left:22px;line-height:1.6"><li>Abra esta página no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b>, o quadrado com a seta para cima.</li>
   <li>Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.</li></ol></details>` : "";
 
+const ENDERECO = "maxsilva2000.github.io/maximus-biblioteca-escolar";
+/* quem já tinha o app instalado continua com o ícone antigo até reinstalar */
+const avisoIcone = () => { let visto = ""; try{ visto = localStorage.getItem("maximus:icone2612"); }catch(e){}
+  return !INSTALADO || visto ? "" : `<div class="cartao">
+  <h2 style="margin-bottom:0">O ícone do app mudou</h2>
+  <p style="margin:6px 0 10px;line-height:1.5">Se na sua tela ainda aparece o ícone antigo, troque assim. Nada se perde: seus dados ficam guardados na sua conta.</p>
+  <ol style="margin:0;padding-left:22px;line-height:1.6"><li>Tire um <b>print desta tela</b> e tenha em mãos seu e-mail e sua senha.</li>
+  ${EH_IOS ? `<li>Segure o ícone antigo e toque em <b>Remover app</b> ou <b>Apagar favorito</b>.</li><li>Abra no <b>Safari</b>: <b style="overflow-wrap:anywhere">${ENDERECO}</b></li><li>Toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>.</li><li>Abra pelo ícone novo e entre com seu e-mail e senha.</li>`
+  : `<li>Segure o ícone antigo e toque em <b>Desinstalar</b>. Se perguntar sobre apagar dados, <b>não marque</b>.</li><li>Abra no <b>Chrome</b>: <b style="overflow-wrap:anywhere">${ENDERECO}</b></li><li>Toque nos três pontinhos e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li>`}</ol>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn mini" data-acao="copiarEndereco">Copiar endereço</button><button class="btn mini sec" data-acao="iconeVisto">Já estou com o novo</button></div></div>`; };
+
 async function iniciarFirebase(){
   const v = "10.12.2";
   const [appMod, authMod, fsMod] = await Promise.all([
@@ -1340,7 +1351,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.17-13";
+const VERSAO = "2026.12.17-14";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -2948,7 +2959,7 @@ TELAS.inicio = () => {
   const pendPed = S.pedidos.filter(p=>p.status==="aguardando").length;
   const camp = campanhaAtiva();
 
-  return `
+  return avisoIcone() + `
   <!-- avisos urgentes: aparecem acima de tudo -->
   ${SISTEMA.manutencao && ehDev() ? `<div class="aviso erro" style="margin-bottom:10px">Manutenção ativa agora.</div>` : ""}
   ${visitando() ? `<div class="aviso" style="margin-bottom:10px">Vendo <b>${esc(S.cfg.escola||"")}</b> como dev.
@@ -3034,7 +3045,7 @@ TELAS.catalogo = () => {
   const meusAbertos = S.pedidos.filter(p => p.status === "aguardando");
   const lim = ctx.lim || 40, visiveis = lista.slice(0, lim);
 
-  return `
+  return avisoIcone() + `
   ${blocoMarca(S.cfg.escola)}
   <div class="cartao ficha">
     <h2 style="margin-bottom:4px">Olá, ${esc((USUARIO.nome||"").split(" ")[0])}</h2>
@@ -5133,6 +5144,8 @@ const ACOES = {
     catch(e){ avisar("Não consegui baixar agora. A cópia atual continua valendo.", "erro"); }
     if(tela === "ajustes") desenhar();
   },
+  copiarEndereco: async () => { try{ await navigator.clipboard.writeText("https://" + ENDERECO + "/"); avisar("Endereço copiado. Cole no navegador depois de desinstalar."); }catch(e){ avisar("Não consegui copiar. Anote o endereço da tela.", "erro"); } },
+  iconeVisto: () => { try{ localStorage.setItem("maximus:icone2612", "1"); }catch(e){} desenhar(); },
   copiarRegra: async () => {
     try{ await navigator.clipboard.writeText(REGRA_CHAVES); avisar("Regra copiada. Agora cole no Firebase."); }
     catch(e){ const t = $("#textoRegra"); t.hidden = false; t.focus(); t.select(); avisar("Toque em Copiar no menu do teclado.", "erro"); }
