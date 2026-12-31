@@ -36,7 +36,7 @@
     const novoApk = APK && Number.isInteger(j.apk) && j.apk > APK && /^apk\/[\w.-]+\.apk$/.test(j.arquivo || '');
     const novaPagina = !SO_APK && /^\d{4}\.\d{2}\.\d{2}-\d+$/.test(j.app || '') && j.app !== V;
     if (!novoApk && !novaPagina || Date.now() - (+ler(localStorage, 'depois') || 0) < 6 * 36e5) return;
-    if (novoApk) cartao('Nova atualização disponível', 'Versão ' + nome(j.apk) + ' do aplicativo. A sua é a ' + nome(APK) + '.' + (j.novidadesApk ? '\n' + limpo(j.novidadesApk) : ''), 'Baixar e instalar', () => setTimeout(() => cartao('Baixando a atualização', 'Quando terminar, abra o arquivo baixado e toque em Atualizar. Não precisa desinstalar o aplicativo.', 'Entendi', fecha), 400), new URL(j.arquivo, location.href).href);
+    if (novoApk) cartao('Nova atualização disponível', 'Versão ' + nome(j.apk) + ' do aplicativo. A sua é a ' + nome(APK) + '.' + (j.novidadesApk ? '\n' + limpo(j.novidadesApk) : ''), 'Baixar e instalar', () => setTimeout(() => cartao('Baixando a atualização', '1. Se o Chrome perguntar, toque em Baixar mesmo assim.\n2. Quando terminar, toque em Abrir e depois em Atualizar.\nNão precisa desinstalar o aplicativo.', 'Entendi', fecha), 400), new URL(j.arquivo, location.href).href);
     else cartao('Nova atualização disponível', 'Versão ' + j.app + '. A sua é a ' + V + '.' + (j.novidades ? '\n' + limpo(j.novidades) : ''), 'Atualizar agora', async () => { try { await Promise.all([location.pathname, 'index.html'].map(x => fetch(x, { cache: 'reload' }))); } catch (e) {} location.reload(); });
   }
   const liga = () => { procura(); document.addEventListener('visibilitychange', () => { if (!document.hidden) procura(); }); setInterval(() => { if (!document.hidden) procura(); }, 9e5); };
