@@ -1,0 +1,126 @@
+rules_version = '2';
+// Máximus Biblioteca Escolar: regras de segurança do banco de dados.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() { return request.auth != null; }
+    function ehDev() { return logado() && request.auth.token.email == 'maximocontato1@gmail.com'; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function temPerfil() { return logado() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)); }
+    function aprovado() { return ehDev() || (temPerfil() && perfil().aprovado == true); }
+    // pertence à biblioteca: vale para equipe e para aluno
+    function daBiblioteca(id) { return aprovado() && (ehDev() || perfil().bibliotecaId == id); }
+    // equipe: quem pode cadastrar, emprestar e devolver
+    function equipe(id) { return ehDev() || (daBiblioteca(id) && perfil().papel in ['admin', 'auxiliar']); }
+    // administrador daquela biblioteca, e só daquela
+    function adminDe(id) { return ehDev() || (daBiblioteca(id) && perfil().papel == 'admin'); }
+    // abre a biblioteca da própria escola ao criar a conta
+    function abrindo(id) {
+      return ehDev() || (temPerfil() && perfil().papel == 'admin' && perfil().bibliotecaId == id
+        && request.resource.data.id == id && request.resource.data.dono == request.auth.uid);
+    }
+    // a configuração é lida por alunos: nenhuma chave pode ficar nela
+    function semChaves(d) {
+      return d.get('groqKey', '') == '' && d.get('geminiKey', '') == '' && d.get('livrosKey', '') == ''
+        && d.get('openrouterKey', '') == '' && d.get('mistralKey', '') == '' && d.get('apiKey', '') == ''
+        && d.get('cfAccount', '') == '' && d.get('cfToken', '') == '';
+    }
+    function imagemSegura(t) { return t is string && (t == '' || t.matches('(https?://|data:image/)[^"<>]*')); }
+
+    // Estado do sistema: todos leem, só o desenvolvedor liga a manutenção
+    match /sistema/{doc} {
+      allow read: if true;
+      allow write: if ehDev();
+    }
+
+    // Lista de escolas: leitura livre, para aparecer na tela de criar conta
+    match /escolas/{id} {
+      allow read: if true;
+      allow create: if abrindo(id) && request.resource.data.bibliotecaId == id;
+      allow update: if ehDev() || (adminDe(resource.data.bibliotecaId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome']));
+      allow delete: if ehDev();
+    }
+
+    // Catálogo de livros compartilhado entre as escolas: só equipe aprovada escreve
+    match /catalogo/{isbn} {
+      allow get: if logado();
+      allow list: if ehDev();
+      allow create, update: if (ehDev() || (aprovado() && perfil().papel in ['admin', 'auxiliar']))
+        && request.resource.data.por == request.auth.uid
+        && imagemSegura(request.resource.data.get('capa', '')) && imagemSegura(request.resource.data.get('capaUrl', ''));
+      allow delete: if ehDev();
+    }
+
+    // Convites: quem tem o código confere aquele código. Só o administrador vê a lista da biblioteca dele.
+    match /convites/{codigo} {
+      allow get: if logado();
+      allow list: if ehDev() || adminDe(resource.data.bibliotecaId);
+      allow create: if adminDe(request.resource.data.bibliotecaId);
+      allow update: if adminDe(resource.data.bibliotecaId) && request.resource.data.bibliotecaId == resource.data.bibliotecaId;
+      allow delete: if adminDe(resource.data.bibliotecaId);
+    }
+
+    // Perfis de usuário
+    match /usuarios/{uid} {
+      allow read: if ehDev() || (logado() && request.auth.uid == uid) || adminDe(resource.data.bibliotecaId);
+
+      // aluno entra ativo; equipe entra aguardando, a não ser que traga um convite válido
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.bibliotecaId is string
+        && (ehDev()
+          || request.resource.data.papel == 'aluno'
+          || (request.resource.data.papel == 'auxiliar' && request.resource.data.aprovado == false)
+          || (request.resource.data.papel == 'admin' && request.resource.data.aprovado == false
+              && !exists(/databases/$(database)/documents/bibliotecas/$(request.resource.data.bibliotecaId)))
+          || (request.resource.data.papel == 'auxiliar'
+              && exists(/databases/$(database)/documents/convites/$(request.resource.data.convite))
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.ativo == true
+              && get(/databases/$(database)/documents/convites/$(request.resource.data.convite)).data.bibliotecaId == request.resource.data.bibliotecaId));
+
+      // ninguém libera a si mesmo, nem leva alguém para outra biblioteca
+      allow update: if ehDev() || (adminDe(resource.data.bibliotecaId) && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aprovado', 'papel', 'cargo'])
+        && request.resource.data.papel in ['aluno', 'auxiliar', 'admin']);
+      allow delete: if ehDev();
+    }
+
+    // Bibliotecas
+    match /bibliotecas/{id} {
+      allow read: if logado();
+      allow create: if abrindo(id);
+      allow update: if ehDev() || (adminDe(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome']));
+      allow delete: if ehDev();
+
+      // Acervo: aluno lê o catálogo, só a equipe cadastra e altera
+      match /obras/{doc} {
+        allow read: if daBiblioteca(id);
+        allow write: if equipe(id);
+      }
+      // Alunos e empréstimos: só a equipe, para não expor dados de terceiros
+      match /alunos/{doc} { allow read, write: if equipe(id); }
+      match /emprestimos/{doc} { allow read, write: if equipe(id); }
+
+      match /config/{doc} {
+        allow get: if equipe(id) || (daBiblioteca(id) && (resource == null || semChaves(resource.data)));
+        allow list: if equipe(id);
+        allow create, update: if equipe(id) && semChaves(request.resource.data);
+        allow delete: if equipe(id);
+      }
+
+      // Pedidos: o aluno cria e enxerga só os dele; a equipe vê todos e atende
+      match /pedidos/{doc} {
+        allow read: if equipe(id) || (daBiblioteca(id) && resource.data.alunoUid == request.auth.uid);
+        allow create: if daBiblioteca(id) && request.resource.data.alunoUid == request.auth.uid && request.resource.data.status == 'aguardando';
+        allow delete: if equipe(id) || (daBiblioteca(id) && resource.data.alunoUid == request.auth.uid);
+        allow update: if equipe(id);
+      }
+    }
+
+    // Chaves de IA: só o administrador da biblioteca lê e muda
+    match /chaves/{bib} { allow read, write: if adminDe(bib); }
+
+    match /{resto=**} { allow read, write: if false; }
+  }
+}

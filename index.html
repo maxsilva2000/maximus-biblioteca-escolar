@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icone-louro-192.png">
 <meta name="apple-mobile-web-app-title" content="Máximus Biblioteca Escolar">
 <title>Máximus Biblioteca Escolar</title>
-<script src="atualiza.js" data-v="2026.12.30-24" data-cor="#0a7a4d" data-modo="apk"></script>
+<script src="atualiza.js" data-v="2026.12.31-25" data-cor="#0a7a4d" data-modo="apk"></script>
 <style>
 :root{
   --fundo:#0D0E10; --card:#16181C; --card2:#1E2127; --topo:#0A0B0D;
@@ -765,7 +765,7 @@ function brasao(tam, mono){
 const marcaTopo = () => (S.cfg && S.cfg.logo) ? marcaImg("width:36px;height:36px;object-fit:contain") : `<img src="icone-louro-192.png" alt="Máximus" style="width:42px;height:42px;border-radius:11px;display:block">`;
 function marcaImg(estilo, mono){
   const src = (S.cfg && S.cfg.logo) || "marca.png";
-  return `<img src="${src}" alt="Máximus" style="${estilo}${mono?";filter:brightness(0)":""}"
+  return `<img src="${esc(src)}" alt="Máximus" style="${estilo}${mono?";filter:brightness(0)":""}"
     onerror="this.outerHTML=brasao(${mono?20:34}${mono?",true":""})">`;
 }
 
@@ -887,28 +887,12 @@ let tela = "inicio", ctx = {};
 const refCfg = () => FB.F.doc(FB.db, "bibliotecas", bid(), "config", "config");
 /* ---------- Cofre das chaves de IA ----------
    A configuração é lida também pelos alunos. As chaves ficam num documento à parte,
-   que só a equipe lê. Enquanto a regra não for publicada no Firebase, o cofre responde
-   "negado" e tudo continua como antes; depois dela, as chaves mudam de lugar sozinhas. */
+   que só o administrador da biblioteca lê. */
 const CHAVES = ["groqKey","geminiKey","livrosKey","openrouterKey","mistralKey","cfAccount","cfToken"];
 let COFRE = {estado:"esperando", dados:{}}, escutaCofre = null, NA_CONFIG = {};   // NA_CONFIG: chaves que ainda estão na configuração aberta
 const chavesSeguras = () => COFRE.estado === "ok" && !Object.keys(NA_CONFIG).length;
 const refChaves = () => FB.F.doc(FB.db, "chaves", bid());
 const soChaves = d => Object.fromEntries(CHAVES.filter(k => d && d[k]).map(k => [k, d[k]]));
-const REGRA_CHAVES = `    // Chaves de IA: só a equipe da biblioteca lê, só o administrador muda
-    match /chaves/{bib} {
-      function dono() {
-        return request.auth != null && request.auth.token.email == 'maximocontato1@gmail.com';
-      }
-      function eu() {
-        return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
-      }
-      function naBiblioteca() {
-        return request.auth != null && eu().aprovado == true && eu().bibliotecaId == bib;
-      }
-      allow read: if dono() || (naBiblioteca() && eu().papel in ['admin', 'auxiliar']);
-      allow write: if dono() || (naBiblioteca() && eu().papel == 'admin');
-    }
-`;
 function ouvirCofre(){
   if(escutaCofre){ try{ escutaCofre(); }catch(e){} }
   COFRE = {estado:"esperando", dados:{}};
@@ -990,7 +974,7 @@ const salvarCfg = comNumero => {
   if(!comNumero) delete d.proxReg;
   delete d.juntadosPor;
   d.apiKey = "";   // chave paga: nunca vai para a nuvem
-  if(COFRE.estado !== "negado") CHAVES.forEach(k => delete d[k]);
+  CHAVES.forEach(k => delete d[k]);   // a configuração é lida por alunos: chave nunca vai nela
   return FB.F.setDoc(refCfg(), d, {merge:true});
 };
 const proximoReg = () => Math.max(inteiro(S.cfg.proxReg, 1), maiorRegistro() + 1);
@@ -1337,7 +1321,7 @@ async function apagarObra(id){
 
 function ouvirDados(){
   pararEscutas();
-  if(daEquipe()) ouvirCofre();
+  if(ehAdmin()) ouvirCofre();
   ouvirPerfil();
   const on = FB.F.onSnapshot;
   const acervo = ouvirAcervo();
@@ -1584,7 +1568,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.30-24";
+const VERSAO = "2026.12.31-25";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -3521,7 +3505,7 @@ TELAS.cadastro = () => {
   <div class="cartao">
     <div style="text-align:center;margin-bottom:14px">
       ${(f.capa || f.capaUrl)
-        ? `<img src="${f.capa || f.capaUrl}" alt="Capa do livro"
+        ? `<img src="${esc(f.capa || f.capaUrl)}" alt="Capa do livro"
              style="height:160px;border-radius:6px;border:1px solid var(--forte)">
            <div class="linhab" style="justify-content:center;margin:8px 0 0">
              <button class="chip" data-acao="fotoDaCapa">Trocar por uma foto minha</button>
@@ -4519,7 +4503,7 @@ TELAS.ajustes = () => ehDirecao() ? `
       ${S.cfg.logo?`<button class="btn mini sec" data-acao="tirarLogo">Voltar ao símbolo Máximus</button>`:""}</div>
   </div>
 
-  <div class="cartao"><h2>Identificação por foto da capa</h2>
+  ${ehAdmin() ? `<div class="cartao"><h2>Identificação por foto da capa</h2>
     <p class="rot" style="margin-top:0">O código de barras e a busca por título funcionam sem configuração.
     A leitura da capa por inteligência artificial precisa de uma chave da API da Anthropic.</p>
     <div class="cartao" style="padding:14px;margin-bottom:0"><h2 style="margin-bottom:12px">Inteligência Artificial</h2>
@@ -4541,15 +4525,9 @@ TELAS.ajustes = () => ehDirecao() ? `
       <input class="segredo" autocomplete="off" autocapitalize="off" spellcheck="false" data-cfg="apiKey" value="${esc(S.cfg.apiKey)}" placeholder="sk-ant-... em platform.claude.com">
       <div class="rot" style="margin-top:4px">Entra quando as gratuitas chegam ao limite: lê capas, escreve sinopses e pesquisa autores. A chave fica só neste aparelho.</div></div>
     <button class="btn mini" data-acao="salvarCfg">Salvar chave</button>
-    ${chavesSeguras() ? `<p class="notaIA" style="margin:14px 0 0">Chaves guardadas em lugar separado, só para a equipe.</p>`
-    : COFRE.estado !== "esperando" && ehDev() ? `<div class="aviso" style="margin:16px 0 0"><b>Falta proteger as chaves.</b> Hoje elas chegam também às contas de alunos.
-      <ol style="margin:8px 0 0;padding-left:20px;line-height:1.5"><li>Copie a regra.</li><li>No Firebase, abra Firestore Database, aba Regras.</li>
-      <li>Cole logo abaixo da linha que começa com <b>match /databases</b>. Não apague nada.</li><li>Toque em Publicar e volte aqui.</li></ol>
-      <textarea id="textoRegra" readonly hidden rows="6" style="width:100%;margin-top:8px;font-size:12px">${esc(REGRA_CHAVES)}</textarea>
-      <div class="linhab" style="margin:12px 0 0"><button class="btn mini" data-acao="copiarRegra">Copiar regra</button>
-        <a class="btn mini sec" style="text-decoration:none" href="https://console.firebase.google.com/project/${encodeURIComponent((window.FIREBASE_CONFIG||{}).projectId||"_")}/firestore" target="_blank" rel="noopener">Abrir o Firebase</a>
-        <button class="btn mini sec" data-acao="conferirRegra">Já publiquei, conferir</button></div></div>` : ""}
-  </div>
+    ${chavesSeguras() ? `<p class="notaIA" style="margin:14px 0 0">Só o administrador desta biblioteca consegue ver e usar estas chaves.</p>`
+    : ""}
+  </div>` : ""}
 
   ${ehDev() ? `<div class="cartao"><h2>Manutenção do sistema</h2>
     <p class="rot" style="margin-top:0">Com a manutenção ligada, todos os usuários veem o aviso de atualização
@@ -5555,16 +5533,6 @@ const ACOES = {
   },
   copiarEndereco: async () => { try{ await navigator.clipboard.writeText("https://" + ENDERECO + "/"); avisar("Endereço copiado. Cole no navegador depois de desinstalar."); }catch(e){ avisar("Não consegui copiar. Anote o endereço da tela.", "erro"); } },
   iconeVisto: () => { try{ localStorage.setItem("maximus:icone2612", "1"); }catch(e){} desenhar(); },
-  copiarRegra: async () => {
-    try{ await navigator.clipboard.writeText(REGRA_CHAVES); avisar("Regra copiada. Agora cole no Firebase."); }
-    catch(e){ const t = $("#textoRegra"); t.hidden = false; t.focus(); t.select(); avisar("Toque em Copiar no menu do teclado.", "erro"); }
-  },
-  conferirRegra: () => {
-    ouvirCofre(); desenhar();
-    setTimeout(() => { if(tela === "ajustes") desenhar();
-      const ok = chavesSeguras();
-      avisar(ok ? "Deu certo. As chaves estão protegidas." : COFRE.estado === "ok" ? "Regra certa, mas ainda estou mudando as chaves. Confira de novo em instantes." : COFRE.falha === "resource-exhausted" ? "O limite grátis de hoje do banco acabou. Confira amanhã." : "O Firebase ainda não liberou. Depois de publicar, pode levar um minuto.", ok ? "ok" : "erro"); }, 3000);
-  },
   backup: () => {
     const dados = {versao:2, geradoEm:new Date().toISOString(), cfg:Object.fromEntries(Object.entries(S.cfg).filter(([k]) => k !== "apiKey" && !CHAVES.includes(k))), obras:S.obras, alunos:S.alunos, emprestimos:S.emprestimos};
     const {obras, ...resto} = dados;
@@ -5874,7 +5842,7 @@ function exportarComCapas(linhas, nome){
   <div class="sub">${esc(S.cfg.escola||"")} · ${linhas.length} registro(s) · ${brDate(hoje())}</div>
   <table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
   ${linhas.map(l=>`<tr>${cols.map(c => c==="Capa"
-      ? `<td>${l[c] ? `<img src="${l[c]}" alt="">` : ""}</td>`
+      ? `<td>${l[c] ? `<img src="${esc(l[c])}" alt="">` : ""}</td>`
       : `<td>${esc(l[c])}</td>`).join("")}</tr>`).join("")}
   </tbody></table></body></html>`;
   baixar(new Blob([html], {type: "text/html;charset=utf-8"}),
