@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="nome">Máximus Biblioteca Escolar</string><color name="marca">#0a7a4d</color><color name="topo">#0A0B0D</color>
+<string name="vinculo" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://maxsilva2000.github.io\"}}]</string></resources>

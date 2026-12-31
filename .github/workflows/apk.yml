@@ -1,0 +1,21 @@
+name: APK
+on:
+  push:
+    branches: [android]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.10.2"}
+      - run: cd android && gradle --no-daemon -q :app:assembleRelease
+      - run: |
+          mkdir /tmp/r && cp android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/r/sem-assinatura.apk
+          cd /tmp/r && git init -q -b android-saida && git add -A && git -c user.name=bot -c user.email=bot@localhost commit -qm "Resultado"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-saida
