@@ -760,6 +760,8 @@ function brasao(tam, mono){
     <path d="M50 63 v12" stroke="${o}" stroke-width="1.6"/>
   </svg>`;
 }
+/* logo do aplicativo (MA com louro e livro); a escola que tem logo própria continua com a dela */
+const marcaTopo = () => (S.cfg && S.cfg.logo) ? marcaImg("width:36px;height:36px;object-fit:contain") : `<img src="icone-louro-192.png" alt="Máximus" style="width:42px;height:42px;border-radius:11px;display:block">`;
 function marcaImg(estilo, mono){
   const src = (S.cfg && S.cfg.logo) || "marca.png";
   return `<img src="${src}" alt="Máximus" style="${estilo}${mono?";filter:brightness(0)":""}"
@@ -1581,7 +1583,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.30-22";
+const VERSAO = "2026.12.30-23";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1682,7 +1684,7 @@ function pedirNotificacao(){
 function notificar(titulo, corpo){
   avisar(titulo + ": " + corpo.replace(/\n/g, " "), "ok");
   try{
-    if(podeNotificar()) new Notification(titulo, {body: corpo, icon: "escudo-biblioteca-192.png", tag: "maximus-" + Date.now()});
+    if(podeNotificar()) new Notification(titulo, {body: corpo, icon: "icone-louro-192.png", tag: "maximus-" + Date.now()});
   }catch(e){}
 }
 
@@ -3009,7 +3011,7 @@ function desenhar(){
     document.body.classList.add("semnav");
     $("#titulo").textContent = "Máximus";
     $("#subtitulo").textContent = "Máximus · Biblioteca Escolar";
-    $("#marcaTopo").innerHTML = marcaImg("width:36px;height:36px;object-fit:contain");
+    $("#marcaTopo").innerHTML = marcaTopo();
     $("#acaoTopo").hidden = true;
     $("#app").innerHTML = TELAS.manutencao();
     $("#nav").innerHTML = "";
@@ -3019,7 +3021,7 @@ function desenhar(){
   document.body.classList.toggle("semnav", !logado);
   $("#titulo").textContent = (TITULOS[tela]||(()=>"Máximus"))();
   $("#subtitulo").textContent = (tela==="inicio" || !logado) ? "Máximus · Biblioteca Escolar" : "";
-  $("#marcaTopo").innerHTML = marcaImg("width:36px;height:36px;object-fit:contain");
+  $("#marcaTopo").innerHTML = marcaTopo();
 
   const b = $("#acaoTopo");
   if(logado && (VOLTA[tela] || (historico.length && !ABAS_RAIZ.includes(tela)))){
@@ -3045,7 +3047,7 @@ const faixaData = () => {
   return c ? `<div class="faixaData"><span class="emoji">${c[3]}</span>${esc(c[4])}</div>` : "";
 };
 const blocoMarca = (escola) => `<div class="marca">
-  ${S.cfg && S.cfg.logo ? marcaImg("width:120px;height:120px;object-fit:contain;display:block;margin:0 auto") : `<img src="escudo-biblioteca-512.png" alt="Máximus Biblioteca" style="width:148px;height:148px;border-radius:34px;display:block;margin:0 auto">`}
+  ${S.cfg && S.cfg.logo ? marcaImg("width:120px;height:120px;object-fit:contain;display:block;margin:0 auto") : `<img src="icone-louro-512.png" alt="Máximus Biblioteca Escolar" style="width:148px;height:148px;border-radius:34px;display:block;margin:0 auto">`}
   <div class="nome">MÁXIMUS</div><div class="fio"></div><div class="desc">Biblioteca Escolar</div>
   ${escola ? `<div class="escolaMarca">${esc(escola)}</div>` : ""}</div>${faixaData()}`;
 
@@ -4510,7 +4512,7 @@ TELAS.ajustes = () => ehDirecao() ? `
   <div class="cartao"><h2>Logomarca</h2>
     <p class="rot" style="margin-top:0">O aplicativo usa o símbolo Máximus. Você pode trocar por outra imagem,
     que passa a aparecer no topo, na tela inicial e nas etiquetas.</p>
-    <div style="text-align:center;margin-bottom:12px;background:var(--topo);border-radius:14px;padding:16px">${marcaImg("width:110px;height:110px;object-fit:contain")}</div>
+    <div style="text-align:center;margin-bottom:12px;background:var(--topo);border-radius:14px;padding:16px">${S.cfg.logo ? marcaImg("width:110px;height:110px;object-fit:contain") : `<img src="icone-louro-512.png" alt="Máximus" style="width:120px;height:120px;border-radius:28px">`}</div>
     <input type="file" accept="image/*" id="arqLogo" hidden>
     <div class="linhab"><button class="btn mini" data-acao="escolherLogo">Enviar logomarca</button>
       ${S.cfg.logo?`<button class="btn mini sec" data-acao="tirarLogo">Voltar ao símbolo Máximus</button>`:""}</div>
