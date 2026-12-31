@@ -12,6 +12,7 @@
 <link rel="icon" type="image/png" href="icone-louro-192.png">
 <meta name="apple-mobile-web-app-title" content="Máximus Biblioteca Escolar">
 <title>Máximus Biblioteca Escolar</title>
+<script src="atualiza.js" data-v="2026.12.30-24" data-cor="#0a7a4d" data-modo="apk"></script>
 <style>
 :root{
   --fundo:#0D0E10; --card:#16181C; --card2:#1E2127; --topo:#0A0B0D;
@@ -1583,7 +1584,7 @@ function erroAuth(e){
 }
 
 /* ---------- tema ---------- */
-const VERSAO = "2026.12.30-23";
+const VERSAO = "2026.12.30-24";
 const TEMAS = [["couro","Couro e Ouro"],["leitura","Sala de Leitura"],["escuro","Preto e Ouro"],["azul","Azul-marinho"],["claro","Pergaminho"]];
 const CAMPANHAS = [
   ["janeiro-branco","Janeiro Branco",1,"🤍","Janeiro Branco: cuidar da saúde mental é cuidar da gente."],
@@ -1653,7 +1654,7 @@ function decorar(){
 
 /* chips de tema, usados nos dois perfis */
 const chipsTema = () => `
-  <div class="rot" style="margin-bottom:8px">Versão ${VERSAO}</div>
+  <div class="rot" style="margin-bottom:8px">Versão ${VERSAO}${window.MX ? MX.apkTexto() : ""}</div>
   <div class="chips">${TEMAS.map(([v,n]) =>
     `<button class="chip ${temaAtual()===v?"on":""}" data-acao="tema" data-v="${v}">${n}</button>`).join("")}</div>
   <p class="rot" style="margin:10px 0 0">Datas e campanhas do ano</p>
@@ -4589,7 +4590,7 @@ TELAS.ajustes = () => ehDirecao() ? `
   </div>
 
   <div class="cartao"><h2>Situação</h2>
-    <div class="num"><span class="rot">Versão do aplicativo</span><span class="dir reg">${VERSAO}</span></div>
+    <div class="num"><span class="rot">Versão do aplicativo</span><span class="dir reg">${VERSAO}${window.MX ? MX.apkTexto() : ""}</span></div>
     <div class="num"><span class="rot">Títulos</span><b>${S.obras.length}</b></div>
     <div class="num"><span class="rot">Exemplares</span><b>${S.obras.reduce((s,o)=>s+o.exemplares.length,0)}</b></div>
     ${ehAdmin()?`<button class="btn mini sec" style="margin:6px 0" data-acao="aba" data-t="numeracao">Organizar numeração</button>`:""}
