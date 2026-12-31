@@ -5,7 +5,7 @@
   <application android:label="@string/nome" android:icon="@mipmap/icone" android:roundIcon="@mipmap/icone" android:allowBackup="false" android:theme="@android:style/Theme.Translucent.NoTitleBar">
     <meta-data android:name="asset_statements" android:resource="@string/vinculo"/>
     <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:label="@string/nome" android:exported="true">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://maxsilva2000.github.io/maximus-biblioteca-escolar/"/>
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://maxsilva2000.github.io/maximus-biblioteca-escolar/?apk=30"/>
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/topo"/>
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/topo"/>
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
