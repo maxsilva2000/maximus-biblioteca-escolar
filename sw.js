@@ -3,7 +3,7 @@
    para o aplicativo abrir mesmo com a rede ruim e para as atualizações chegarem
    sem precisar limpar nada no celular. */
 
-const CACHE = "maximus-biblioteca-v32";
+const CACHE = "maximus-biblioteca-v33";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./marca.png", "./atualiza.js", "./icone-louro-192.png", "./icone-louro-512.png", "./escudo-biblioteca-192.png", "./escudo-biblioteca-512.png"];
 
@@ -13,7 +13,7 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("maximus-biblioteca-") && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
